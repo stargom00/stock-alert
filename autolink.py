@@ -1,0 +1,71 @@
+"""v2.99 종목 이름 자동 링크 — send_telegram 하나에서 모든 메시지를 거친다.
+사용자 2026-12-01 "얼마냐봇에오는 내용 종목 이름에 모두 다 링크 붙일수잇어? 어떤건 붙고 어떤건 안붙어잇어".
+
+규칙(이미 <a>…</a> 안이면 건드리지 않는다):
+- `<b>이름</b> (티커)` / `<b>이름</b>(티커)` → 이름을 트레이딩뷰 차트 링크로. 티커 = KR 6자리.KS/.KQ 또는 US 1~5자 대문자(+ .A/-B 꼴).
+- 굵게 없는 `이름 (KR티커)` / `이름(KR티커)`도 이름에 링크. US는 굵게 감싼 경우만(괄호 속 대문자가 통화·시간대일 수 있어서).
+- 이름 없이 KR 티커만 있으면 그 티커에 링크.
+- 통화·시간대 같은 대문자 약어(NOT_TICKERS)는 티커로 보지 않는다.
+이름이 메시지에 티커 없이만 나오면(예: "삼성전자 +3%") 어떤 종목인지 알 수 없어 링크하지 않는다 — 그런 메시지는 만드는 쪽에서 링크를 붙인다.
+"""
+from __future__ import annotations
+
+import re
+
+NOT_TICKERS = {"USD", "KRW", "NZD", "KST", "NZST", "NZDT", "UTC", "ET", "EST", "EDT", "PST", "AM", "PM", "RSI", "ATR", "MA",
+               "ETF", "ETN", "KR", "US", "OK", "NO", "R", "TP", "SL"}
+KR = r"[0-9][0-9A-Z]{5}\.K[SQ]"
+US = r"[A-Z]{1,5}(?:[.-][A-Z])?"
+_A = re.compile(r"<a\b[^>]*>.*?</a>", re.S)
+_BOLD = re.compile(rf"<b>([^<>\n]{{1,40}})</b>(\s?)\(({KR}|{US})\)")
+_PLAIN = re.compile(rf"(^|[\s·:>]|\d\.)([^\s<>()·:,]{{1,30}})(\s?)\(({KR})\)", re.M)
+_CODE = re.compile(rf"(<a\b[^>]*>.*?</a>)|(?<![\w/:=.])({KR})(?![\w])", re.S)
+_AFTER_LINK = re.compile(r"</a>(?:</b>)?\s?\($")
+
+
+def tv_url(ticker: str) -> str:
+    t = ticker.upper()
+    if re.fullmatch(KR, t):
+        return f"https://www.tradingview.com/chart/?symbol=KRX:{t[:6]}"
+    return f"https://www.tradingview.com/chart/?symbol={t.replace('.', '').replace('-', '')}"
+
+
+def _link(text: str, ticker: str) -> str:
+    return f'<a href="{tv_url(ticker)}">{text}</a>'
+
+
+def _each_outside(seg: str, fn) -> str:
+    """seg 안의 <a>…</a>는 그대로, 나머지 조각에만 fn."""
+    parts, anchors = _A.split(seg), _A.findall(seg)
+    return "".join(fn(p) + (anchors[k] if k < len(anchors) else "") for k, p in enumerate(parts))
+
+
+def _bold(p: str) -> str:
+    def rep(m):
+        name, sp, tk = m.groups()
+        return m.group(0) if tk in NOT_TICKERS else f"<b>{_link(name, tk)}</b>{sp}({tk})"
+    return _BOLD.sub(rep, p)
+
+
+def _plain(p: str) -> str:
+    return _PLAIN.sub(lambda m: f"{m.group(1)}{_link(m.group(2), m.group(4))}{m.group(3)}({m.group(4)})", p)
+
+
+def _code(msg: str) -> str:
+    """이름 없이 나온 KR 티커에 링크 — 바로 앞이 이미 링크된 이름의 "(…)"면 건너뛴다(같은 종목 링크 두 번 방지)."""
+    def rep(m):
+        if m.group(1):
+            return m.group(1)
+        if _AFTER_LINK.search(msg[max(0, m.start() - 12):m.start()]):
+            return m.group(2)
+        return _link(m.group(2), m.group(2))
+    return _CODE.sub(rep, msg)
+
+
+def autolink(msg: str) -> str:
+    """이미 있는 <a>…</a>는 그대로 두고, 나머지 구간에서 종목을 링크한다(굵은 이름 → 굵지 않은 이름 → 티커만 순서)."""
+    if not msg:
+        return msg
+    for fn in (_bold, _plain):
+        msg = _each_outside(msg, fn)
+    return _code(msg)

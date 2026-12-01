@@ -552,7 +552,9 @@ def send_telegram(message, chat_id=None):
         return
     cid = chat_id or TELEGRAM_CHAT_ID
     url = f"https://api.telegram.org/bot{TELEGRAM_TOKEN}/sendMessage"
-    payload = {"chat_id": cid, "text": message, "parse_mode": "HTML"}
+    import autolink   # v2.99 종목 이름 자동 링크(모든 메시지) · 링크 미리보기 끔(링크가 많아져 카드가 메시지를 덮지 않게)
+    payload = {"chat_id": cid, "text": autolink.autolink(message), "parse_mode": "HTML",
+               "link_preview_options": {"is_disabled": True}}
     try:
         requests.post(url, json=payload, timeout=10)
     except Exception as e:
