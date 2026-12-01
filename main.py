@@ -547,6 +547,11 @@ def scheduled_trading_value_report():
         return
     trading_value_report(scheduled=True)   # v2.30: 평일 휴장은 데이터 기준일로 판정
 
+def watch_notes_aliases():
+    import watch_notes
+    return watch_notes.LIST_ALIASES
+
+
 def send_telegram(message, chat_id=None):
     if not TELEGRAM_TOKEN:
         return
@@ -664,6 +669,7 @@ MENU_MESSAGE = (
     "<code>테마</code> 테마 바구니 점화 현황\n"
     "<code>거래대금</code> 거래대금 상위 10 · 순위 변화\n"
     "<code>주도</code> 주도 섹터 · 매일 루틴(시장→섹터→대장)\n"
+    "<code>관찰종목 이름 메모</code> 관찰 종목 기록(매일 07:00 목록) · <code>관찰종목</code> 목록 · <code>관찰종목삭제 번호</code>\n"
     "<code>매수추적</code> 내 매수 종목 6개월 추적 현황\n"
     "<code>매수추적 이름 티커 매수가</code> · <code>매수추적삭제 티커</code>\n"
     "<code>주간리뷰</code> 이번 주 선·테마·매수 추적 정리\n"
@@ -729,6 +735,18 @@ def handle_message(text, chat_id):
     if text in ("주간리뷰", "주간 리뷰", "토요리뷰", "리뷰"):   # v2.95 토요일 주간 리뷰를 지금 다시
         import review
         send_telegram(review.weekly_text(get_stock_data, SCANNER_URL, _SCANNER_HEADERS), chat_id)
+        return
+    if text.startswith(("관찰종목삭제", "관찰종목 삭제", "관찰 종목 삭제")):   # v3.00 관찰 종목 기록(매일 07:00 KST 목록)
+        import watch_notes
+        send_telegram(watch_notes.remove(watch_notes._strip(text, watch_notes.DEL), resolve_ticker, naver_name_search), chat_id)
+        return
+    if text in watch_notes_aliases():
+        import watch_notes
+        send_telegram(watch_notes.list_text(get_stock_data), chat_id)
+        return
+    if text.startswith(("관찰종목", "관찰 종목")):
+        import watch_notes
+        send_telegram(watch_notes.add_text(text, resolve_ticker, naver_name_search, get_stock_data), chat_id)
         return
     if text.startswith(("매수추적삭제", "매수추적 삭제")):   # v2.94 매수 종목 6개월 추적
         import buy_track
@@ -3057,6 +3075,8 @@ import turnover_alert
 turnover_alert.register(schedule, send_telegram, SCANNER_URL, _SCANNER_HEADERS)   # v2.97 거래대금 상위 10(스캐너 v5.403)
 import leaders_alert
 leaders_alert.register(schedule, send_telegram, SCANNER_URL, _SCANNER_HEADERS)   # v2.98 주도 섹터 · 매일 루틴(스캐너 v5.406)
+import watch_notes
+watch_notes.register(schedule, get_stock_data, send_telegram)   # v3.00 관찰 종목 매일 07:00 KST
 import buy_track
 buy_track.register(schedule, get_stock_data, send_telegram)   # v2.94 매수 종목 6개월 추적(매수가 대비 단계 알림)
 import review
