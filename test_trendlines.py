@@ -4,6 +4,12 @@
   ① line_value를 일반(산술) 보간으로 바꿈 → test_log_interpolation FAIL
   ② check_near의 하루 1회 막기 삭제 → test_near_once_per_day FAIL
   ③ close_event가 처음(prev None)에도 알림 → test_first_close_no_event FAIL
+v3.01 돌파 거래량 사보타주(2026-12-03, PYTHONDONTWRITEBYTECODE=1):
+  A 거래량 줄을 이탈에도 붙임 → test_vol_line_only_under_breakout_row FAIL(처음엔 통과 — 섞인 경우 테스트 추가)
+  B 이탈에도 스캐너 조회 → test_close_check_vol_only_on_breakout_and_failures_visible FAIL
+  C ✓/✗ 고정 → test_close_check_breakout_vol_line FAIL
+  D 오늘 봉 날짜 확인 제거 → test_close_check_vol_only_on_breakout_and_failures_visible FAIL
+  E 조회 주소 바꿈 → test_fetch_breakout_vol_calls_scanner FAIL
 """
 from datetime import datetime, timedelta, timezone
 
@@ -158,3 +164,69 @@ def test_remote_failure_falls_back(src_reset, capsys):
 
 def test_no_scanner_url_uses_local(src_reset):
     assert len(t.load_lines()) == 19
+
+
+# ── v3.01 돌파 거래량(책 규칙: 뚫는 봉 거래량 ≥ 기준봉 절반) — 판정은 스캐너 v5.408, 봇은 글만 ───────────────
+# 스캐너 test_track_breakout_vol.py::test_real_doosan_breakout_day와 같은 실데이터 값(두산에너빌리티 25,950선 2025-04-24).
+DOOSAN_VOL = {"bar_date": "2025-04-24", "bar_vol": 7151830.0, "ref_date": "2025-02-14", "ref_vol": 55550816.0,
+              "ratio": 0.12874392340159324, "ok": False, "reason": None}
+
+
+def test_close_check_breakout_vol_line():
+    now = datetime(2026, 11, 13, 6, 30, tzinfo=KST)        # 뉴욕 11-12
+    asked = []
+    r = {**DOOSAN_VOL, "bar_date": "2026-11-12"}
+    msg = t.close_check("us", lambda tk: {"price": 175.0}, lambda m: None, now, [NV], {"nv": {"side": "on"}}, persist=False,
+                        vol_fetch=lambda ids: asked.append(ids) or {"nv": r})
+    assert asked == [["nv"]] and "종가 돌파" in msg
+    assert "↳ 돌파 거래량 0.13배 ✗ 절반 미만 (오늘 715만 ÷ 기준봉 2025-02-14 5,555만)" in msg and "다음 며칠 거래량" in msg
+    ok = t.close_check("us", lambda tk: {"price": 175.0}, lambda m: None, now, [NV], {"nv": {"side": "on"}}, persist=False,
+                       vol_fetch=lambda ids: {"nv": {**r, "ratio": 0.62, "ok": True}})
+    assert "0.62배 ✓ 절반 이상" in ok
+
+
+def test_close_check_vol_only_on_breakout_and_failures_visible():
+    now = datetime(2026, 11, 13, 6, 30, tzinfo=KST)
+    asked = []
+    t.close_check("us", lambda tk: {"price": 155.0}, lambda m: None, now, [NV], {"nv": {"side": "on"}}, persist=False,
+                  vol_fetch=lambda ids: asked.append(ids) or {})
+    assert asked == []                                      # 이탈엔 안 묻는다
+    miss = t.close_check("us", lambda tk: {"price": 175.0}, lambda m: None, now, [NV], {"nv": {"side": "on"}}, persist=False,
+                         vol_fetch=lambda ids: {})
+    assert "돌파 거래량: 스캐너 조회 실패" in miss
+    stale = t.close_check("us", lambda tk: {"price": 175.0}, lambda m: None, now, [NV], {"nv": {"side": "on"}}, persist=False,
+                          vol_fetch=lambda ids: {"nv": DOOSAN_VOL})
+    assert "오늘 봉이 아직 없음(스캐너 마지막 봉 2025-04-24)" in stale
+    noref = t.close_check("us", lambda tk: {"price": 175.0}, lambda m: None, now, [NV], {"nv": {"side": "on"}}, persist=False,
+                          vol_fetch=lambda ids: {"nv": {"bar_date": "2026-11-12", "reason": "선을 지나간 봉이 없음(기준봉 없음)"}})
+    assert "돌파 거래량: 선을 지나간 봉이 없음" in noref
+
+
+def test_fetch_breakout_vol_calls_scanner(monkeypatch):
+    calls = []
+
+    class R:
+        def __init__(self, p): self.p = p
+        def json(self): return self.p
+    monkeypatch.setitem(t._SRC, "url", "https://scan")
+    monkeypatch.setitem(t._SRC, "headers", {"X-Api-Read-Token": "x"})
+    monkeypatch.setitem(t._SRC, "get", lambda u, params, timeout, headers: calls.append((u, params, headers)) or R({"ok": True, "lines": {"nv": DOOSAN_VOL}}))
+    assert t.fetch_breakout_vol(["nv", "b"]) == {"nv": DOOSAN_VOL}
+    assert calls == [("https://scan/api/track-lines/breakout-vol", {"ids": "nv,b"}, {"X-Api-Read-Token": "x"})]
+    monkeypatch.setitem(t._SRC, "get", lambda *a, **k: R({"ok": False, "error": "x"}))
+    assert t.fetch_breakout_vol(["nv"]) == {}
+    assert t.fetch_breakout_vol([]) == {}
+
+
+def test_vol_line_only_under_breakout_row():
+    """같은 요약에 돌파·이탈이 섞이면 거래량 줄은 돌파 줄 밑에만."""
+    now = datetime(2026, 11, 13, 6, 30, tzinfo=KST)
+    dn = {**NV, "id": "dn", "name": "이탈종목", "ticker": "BBB"}
+    px = {"NVDA": 175.0, "BBB": 150.0}
+    r = {**DOOSAN_VOL, "bar_date": "2026-11-12"}
+    msg = t.close_check("us", lambda tk: {"price": px[tk]}, lambda m: None, now, [NV, dn],
+                        {"nv": {"side": "on"}, "dn": {"side": "on"}}, persist=False, vol_fetch=lambda ids: {"nv": r, "dn": r})
+    assert msg.count("돌파 거래량") == 1
+    ls = msg.split("\n")
+    i = next(k for k, s in enumerate(ls) if "종가 돌파" in s)
+    assert "돌파 거래량" in ls[i + 1]

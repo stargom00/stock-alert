@@ -121,13 +121,34 @@ def format_near(line, price, on, market):
     return "\n".join(lines)
 
 
-def format_close_digest(rows, market, on):
-    """rows: [(line, close, event|None)]."""
+def _vol_num(v):
+    a = abs(v)
+    return f"{v / 1e8:.1f}억" if a >= 1e8 else (f"{round(v / 1e4):,}만" if a >= 1e4 else f"{round(v):,}")
+
+
+def format_vol_note(r, on):
+    """v3.01 돌파 거래량(책 규칙: 뚫는 봉 거래량 ≥ 기준봉의 절반) — 스캐너 /api/track-lines/breakout-vol 한 건 → 한 줄.
+    판정은 스캐너가 한다(봇은 글만). r None = 조회 실패."""
+    if r is None:
+        return "   ↳ 돌파 거래량: 스캐너 조회 실패"
+    if r.get("bar_date") != str(on):
+        return f"   ↳ 돌파 거래량: 오늘 봉이 아직 없음(스캐너 마지막 봉 {r.get('bar_date') or '—'})"
+    if r.get("reason"):
+        return f"   ↳ 돌파 거래량: {r['reason']}"
+    mark = "✓ 절반 이상" if r.get("ok") else "✗ 절반 미만"
+    return (f"   ↳ 돌파 거래량 {r['ratio']:.2f}배 {mark} (오늘 {_vol_num(r['bar_vol'])} ÷ 기준봉 {r['ref_date']} "
+            f"{_vol_num(r['ref_vol'])}) · 책 규칙 · 성패는 다음 며칠 거래량으로")
+
+
+def format_close_digest(rows, market, on, vols=None):
+    """rows: [(line, close, event|None)]. vols: {선 id: 스캐너 돌파 거래량 결과} — 돌파 줄에만 붙인다(없는 id = 조회 실패)."""
     mk = "국내" if market == "kr" else "미국"
     out = [f"📐 <b>빗각 종가 점검 — {mk}</b> ({on})"]
     for line, close, ev in rows:
         tag = f" ⚠️ <b>종가 {ev}</b>" if ev else ""
         out.append(fmt_line_row(line, close, on, market) + tag)
+        if ev == "돌파" and vols is not None:
+            out.append(format_vol_note(vols.get(line["id"]), on))
         if ev and line.get("note"):
             out.append(f"   ↳ {line['note']}")          # v2.57 상태가 바뀐 선은 설명을 같이
     out.append(f"· 이탈/돌파 = 종가가 선 ∓{BREAK_PCT:g}% 밖 (일봉 종가 · 금요일 요약 = 주봉 종가)")
@@ -184,6 +205,22 @@ def fetch_remote(now_ts=None):
         print(f"[빗각] 장부에서 형식이 틀린 선 {len(bad)}개 건너뜀: {', '.join(bad)}")
     _SRC.update(lines=out, ts=now_ts, **{"from": "scanner"})
     return out
+
+
+def fetch_breakout_vol(ids):
+    """v3.01 스캐너 돌파 거래량 점검 → {id: 결과}, 실패면 {}(각 줄이 "조회 실패"로 보인다). 스캐너 주소가 없으면 {}."""
+    if not ids or not _SRC["url"]:
+        return {}
+    try:
+        import requests as _rq
+        p = (_SRC["get"] or _rq.get)(f"{_SRC['url']}/api/track-lines/breakout-vol", params={"ids": ",".join(ids)},
+                                     timeout=60, headers=_SRC["headers"]).json()
+        if not p.get("ok"):
+            raise ValueError(p.get("error") or "ok 아님")
+        return p.get("lines") or {}
+    except Exception as e:
+        print(f"[빗각] 돌파 거래량 조회 실패({len(ids)}개): {e}")
+        return {}
 
 
 def load_lines(path=LINES_PATH):
@@ -252,7 +289,7 @@ def check_near(get_price, send, now_kst=None, lines=None, state=None, persist=Tr
     return sent
 
 
-def close_check(market, get_price, send, now_kst=None, lines=None, state=None, persist=True):
+def close_check(market, get_price, send, now_kst=None, lines=None, state=None, persist=True, vol_fetch=None):
     """장 마감 뒤 하루 1번. 그 시장 선이 하나도 없으면 아무것도 안 보낸다(로그만)."""
     now = now_kst or datetime.now(KST)
     lines = [x for x in (lines if lines is not None else load_lines()) if market_of(x["ticker"]) == market]
@@ -274,7 +311,9 @@ def close_check(market, get_price, send, now_kst=None, lines=None, state=None, p
         if rows[-1][2]:
             _review_log(line, f"종가 {rows[-1][2]}", on, persist)
         rec["side"], rec["side_date"] = new_side, str(on)
-    msg = format_close_digest(rows, market, on)
+    brk = [ln["id"] for ln, _, ev in rows if ev == "돌파"]
+    vols = (vol_fetch or fetch_breakout_vol)(brk) if brk else None
+    msg = format_close_digest(rows, market, on, vols)
     if missing:
         msg += "\n· 가격 조회 실패: " + ", ".join(missing)
     send(msg)
