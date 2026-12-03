@@ -57,7 +57,7 @@ def test_alert_once_per_basket_and_day():
     assert len(sent) == 1 and st == {"tb_h|2026-11-18": "2026-11-18"}
     m = sent[0]
     assert "테마 점화" in m and "<b>한한령</b>" in m and "<b>19/23</b>" in m and "+12.9%" in m
-    assert "KRX:041510" in m and "symbol=NVDA" in m and "+30.6%" in m
+    assert "company?q=041510" in m and "symbol=NVDA" in m and "+30.6%" in m
     assert m.count("📐") == 3 and "하이브</a> <b>+16.1%</b> 📐" in m       # 장부에 선 있는 종목 표시(범례 1 + 하이브·엔비디아)
     assert "JYP" not in m and "가격 실패 1종목" in m and "측정 전" in m
     assert ti.check(sent.append, _get(bs), st, OPEN) == [] and len(sent) == 1   # 같은 날 다시 안 보낸다

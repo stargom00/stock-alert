@@ -11,6 +11,7 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 import requests
+from autolink import stock_url
 
 ALIASES = ("거래대금", "거래대금상위", "거래대금 상위", "대금")
 _cfg = {"url": None, "headers": None}
@@ -49,7 +50,7 @@ def window_open(now=None):
 
 def _link(r):
     t = str(r.get("ticker") or r.get("code") or "")
-    return f'<a href="https://www.tradingview.com/chart/?symbol=KRX:{t[:6]}">{r.get("name") or t}</a>'
+    return f'<a href="{stock_url(t[:6])}">{r.get("name") or t}</a>'
 
 
 def move_text(r):

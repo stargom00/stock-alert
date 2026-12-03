@@ -13,6 +13,7 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 import requests
+from autolink import stock_url
 
 ALIASES = ("주도", "주도섹터", "주도 섹터", "루틴", "매일루틴", "매일 루틴")
 SHOW = 5
@@ -55,7 +56,7 @@ def _pct(x):
 
 
 def _link(t, name):
-    return f'<a href="https://www.tradingview.com/chart/?symbol=KRX:{str(t)[:6]}">{name}</a>'
+    return f'<a href="{stock_url(str(t)[:6])}">{name}</a>'
 
 
 def board_text(p, url=None):

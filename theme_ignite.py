@@ -16,6 +16,7 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 import requests
+from autolink import stock_url
 
 ALIASES = ("테마", "테마점화", "테마 점화", "바구니")
 SHOW_TOP = 6
@@ -60,8 +61,7 @@ def window_open(now=None):
 
 def _link(r):
     t = str(r.get("ticker") or "").upper()
-    kr = len(t) >= 6 and t[0].isdigit()
-    return f'<a href="https://www.tradingview.com/chart/?symbol={"KRX:" + t[:6] if kr else t}">{r.get("name") or t}</a>'
+    return f'<a href="{stock_url(t)}">{r.get("name") or t}</a>'
 
 
 def _p(x):

@@ -21,6 +21,7 @@ import os
 import re
 from datetime import datetime
 from zoneinfo import ZoneInfo
+from autolink import stock_url
 
 KST = ZoneInfo("Asia/Seoul")
 LIST_ALIASES = ("관찰종목", "관찰목록", "관찰 종목", "관찰 목록")
@@ -120,8 +121,7 @@ def to_ticker(word, resolve, name_search=None):
 
 def _link(it):
     t = it["ticker"]
-    sym = "KRX:" + t if t[0].isdigit() else t
-    return f'<a href="https://www.tradingview.com/chart/?symbol={sym}">{html.escape(it["name"])}</a>'
+    return f'<a href="{stock_url(t)}">{html.escape(it["name"])}</a>'
 
 
 def _strip(line, aliases):

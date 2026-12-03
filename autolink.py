@@ -10,7 +10,12 @@
 """
 from __future__ import annotations
 
+import os
 import re
+
+# v3.03 사용자 2026-12-03 "봇 알림의 종목 링크는 아직 트레이딩뷰로 가" → "바꿔줘": KR 종목은 스캐너 종목 페이지로.
+SCANNER_URL = os.environ.get("SCANNER_URL", "https://pullback2-production.up.railway.app").rstrip("/")
+_KR_CODE = re.compile(r"[0-9][0-9A-Z]{5}")
 
 NOT_TICKERS = {"USD", "KRW", "NZD", "KST", "NZST", "NZDT", "UTC", "ET", "EST", "EDT", "PST", "AM", "PM", "RSI", "ATR", "MA",
                "ETF", "ETN", "KR", "US", "OK", "NO", "R", "TP", "SL"}
@@ -23,15 +28,17 @@ _CODE = re.compile(rf"(<a\b[^>]*>.*?</a>)|(?<![\w/:=.])({KR})(?![\w])", re.S)
 _AFTER_LINK = re.compile(r"</a>(?:</b>)?\s?\($")
 
 
-def tv_url(ticker: str) -> str:
-    t = ticker.upper()
-    if re.fullmatch(KR, t):
-        return f"https://www.tradingview.com/chart/?symbol=KRX:{t[:6]}"
+def stock_url(ticker) -> str:
+    """봇의 모든 종목 링크가 거치는 한 곳 — KR(6자리, .KS/.KQ 있든 없든) = 스캐너 종목 페이지, 그 밖 = 트레이딩뷰 차트."""
+    t = str(ticker or "").upper().strip()
+    code = t[:-3] if t.endswith((".KS", ".KQ")) else t
+    if _KR_CODE.fullmatch(code):
+        return f"{SCANNER_URL}/company?q={code}"
     return f"https://www.tradingview.com/chart/?symbol={t.replace('.', '').replace('-', '')}"
 
 
 def _link(text: str, ticker: str) -> str:
-    return f'<a href="{tv_url(ticker)}">{text}</a>'
+    return f'<a href="{stock_url(ticker)}">{text}</a>'
 
 
 def _each_outside(seg: str, fn) -> str:

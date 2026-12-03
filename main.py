@@ -6,6 +6,7 @@ import json
 import html
 import unicodedata
 import secrets
+from autolink import stock_url  # v3.03 종목 링크 한 곳(KR → 스캐너 종목 페이지)
 import requests
 import schedule
 import pytz
@@ -1714,8 +1715,7 @@ def quiet_surge_due(now_kst, fired):
 def _qs_link(ticker):
     tk = str(ticker or "").upper()
     code = tk[:-3] if tk.endswith((".KS", ".KQ")) else tk
-    sym = f"KRX:{code}" if len(code) == 6 and code[:4].isdigit() else code.replace(".", "")
-    return f'<a href="https://www.tradingview.com/chart/?symbol={sym}">{html.escape(tk)}</a>'
+    return f'<a href="{stock_url(tk)}">{html.escape(tk)}</a>'
 
 
 def format_quiet_surge(payload):
@@ -2682,7 +2682,7 @@ def watch_digest():
 
 def format_recheck_message(payload):
     """v2.50 — 스캐너 홈 달력 "재확인 종목"(/api/user-events/due) → 텔레그램 본문.
-    종목 있는 일정은 트레이딩뷰 링크(KR 6자리·.KS/.KQ → KRX:코드, 그 외 심볼 그대로),
+    종목 있는 일정은 종목 링크(v3.03 autolink.stock_url — KR = 스캐너 종목 페이지, 그 외 트레이딩뷰),
     메모는 그 아래 한 줄씩. 종목 없는 일정은 제목만. 일정이 없으면 None(발송 안 함).
     send_telegram이 parse_mode=HTML이라 사용자 입력은 전부 html.escape."""
     events = (payload or {}).get("events") or []
@@ -2697,8 +2697,7 @@ def format_recheck_message(payload):
         head = f"<b>{html.escape(tm)}</b> " if tm else ""
         if tk:
             code = tk[:-3] if tk.endswith((".KS", ".KQ")) else tk
-            sym = f"KRX:{code}" if code.isdigit() and len(code) == 6 else code.replace(".", "")
-            url = f"https://www.tradingview.com/chart/?symbol={sym}"
+            url = stock_url(tk)
             lines.append(f"· {head}📌 <a href=\"{url}\">{html.escape(tk)}</a> {title}")
         else:
             lines.append(f"· {head}{title}")
@@ -2741,8 +2740,7 @@ def format_added_message(payload):
     def link(e):
         tk = str(e.get("ticker") or "").upper()
         code = tk[:-3] if tk.endswith((".KS", ".KQ")) else tk
-        sym = f"KRX:{code}" if code.isdigit() and len(code) == 6 else code.replace(".", "")
-        return f"https://www.tradingview.com/chart/?symbol={sym}", tk, code
+        return stock_url(tk), tk, code
 
     def pct(a, b):
         return f"{(a / b - 1) * 100:+.1f}%"

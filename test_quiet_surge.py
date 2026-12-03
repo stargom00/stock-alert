@@ -7,6 +7,8 @@
 """
 import ast
 import html
+
+import autolink
 import os
 from datetime import datetime, timedelta, timezone
 
@@ -22,7 +24,7 @@ def _load():
     fn = {"quiet_surge_due", "_qs_link", "format_quiet_surge", "format_price"}
     nodes = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name in fn]
     nodes += [n for n in tree.body if isinstance(n, ast.Assign) and any(getattr(t, "id", "") in ("QUIET_SURGE_SLOTS", "QUIET_SURGE_WINDOW_MIN") for t in n.targets)]
-    ns = {"html": html, "ET": pytz.timezone("America/New_York")}
+    ns = {"html": html, "ET": pytz.timezone("America/New_York"), "stock_url": autolink.stock_url}
     exec(compile(ast.Module(body=nodes, type_ignores=[]), MAIN_PY, "exec"), ns)
     return ns
 
@@ -61,7 +63,7 @@ def test_intraday_zero_is_silent():
 
 def test_intraday_message():
     m = NS["format_quiet_surge"]({"market": "kr", "mode": "intraday", "hits": [HIT], "elapsed_pct": 15.4})
-    assert "국내 장중" in m and "15.4% 경과" in m and "7.5배(장중 환산)" in m and "symbol=KRX:407400" in m and "₩2,100 (+8.2%)" in m
+    assert "국내 장중" in m and "15.4% 경과" in m and "7.5배(장중 환산)" in m and "company?q=407400" in m and "₩2,100 (+8.2%)" in m
 
 
 def test_close_zero_is_explicit():

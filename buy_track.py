@@ -20,6 +20,7 @@ import os
 import re
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
+from autolink import stock_url
 
 KST = ZoneInfo("Asia/Seoul")
 ET = ZoneInfo("America/New_York")
@@ -130,7 +131,7 @@ def _px(v, tk):
 
 def _link(it):
     t = it["ticker"]
-    return f'<a href="https://www.tradingview.com/chart/?symbol={"KRX:" + t if t[0].isdigit() else t}">{it["name"]}</a>'
+    return f'<a href="{stock_url(t)}">{it["name"]}</a>'
 
 
 def _p(x):

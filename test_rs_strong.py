@@ -14,9 +14,9 @@ def test_format():
     assert "📉 코스피 <b>-8.2%</b> (10-28→11-14) · 반등 +3.1%" in t
     assert "코스닥" in t and t.count("⚠얕음") == 1
     l1 = [x for x in t.split("\n") if "삼성전기" in x][0]
-    assert l1 == ('1. 🟢 <a href="https://www.tradingview.com/chart/?symbol=KRX:009150">삼성전기</a> <b>▲6</b> · -2% · 반등 +12% · <i>전자부품</i>')
+    assert l1 == ('1. 🟢 <a href="https://pullback2-production.up.railway.app/company?q=009150">삼성전기</a> <b>▲6</b> · -2% · 반등 +12% · <i>전자부품</i>')
     l2 = [x for x in t.split("\n") if "신규코드" in x][0]
-    assert l2.startswith("2. ⚪ ") and "기타" not in l2 and 'symbol=KRX:0013V0"' in l2
+    assert l2.startswith("2. ⚪ ") and "기타" not in l2 and 'company?q=0013V0"' in l2
     assert "반도체 ▲5" in t and "TOP 2</b> / 1040" in t
 
 

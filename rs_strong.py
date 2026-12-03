@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import requests
+from autolink import stock_url
 
 SHOW = 15
 ALIASES = ("덜빠진", "덜빠진종목", "덜 빠진", "상대강도", "버틴종목")
@@ -12,7 +13,7 @@ ALIASES = ("덜빠진", "덜빠진종목", "덜 빠진", "상대강도", "버틴
 
 def _link(r):
     t = str(r.get("ticker") or "").upper()[:6]
-    return f'<a href="https://www.tradingview.com/chart/?symbol=KRX:{t}">{r.get("name") or t}</a>'
+    return f'<a href="{stock_url(t)}">{r.get("name") or t}</a>'
 
 
 def _p(x, d=0):

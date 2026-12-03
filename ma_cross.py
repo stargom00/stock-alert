@@ -20,6 +20,7 @@ import pytz
 import requests
 
 from trendlines import market_of, market_open, session_date
+from autolink import stock_url
 
 KST = timezone(timedelta(hours=9))
 ET = pytz.timezone("America/New_York")
@@ -284,7 +285,7 @@ def kr_due(now_kst, fired):
 
 def _tv(ticker):
     t = str(ticker or "").upper()
-    return f'<a href="https://www.tradingview.com/chart/?symbol=KRX:{t[:6]}">{t[:6]}</a>'
+    return f'<a href="{stock_url(t[:6])}">{t[:6]}</a>'
 
 
 def digest_text(r):

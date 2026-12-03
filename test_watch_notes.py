@@ -38,7 +38,7 @@ def test_add_update_list_remove():
     assert st["items"][0]["added"] == "2026-12-01" and st["items"][0]["memo_at"] == "2026-12-03"
     PRICES["053030"]["price"] = 7700.0
     t = w.list_text(get, later, st)
-    assert "2개" in t and "1. <a href=\"https://www.tradingview.com/chart/?symbol=KRX:053030\">바이넥스</a>" in t
+    assert "2개" in t and "1. <a href=\"https://pullback2-production.up.railway.app/company?q=053030\">바이넥스</a>" in t
     assert "전일 +1.5% · 적은 뒤 +10.0% · 12-01부터" in t and "📝 거래량 줄면 진입 <i>(12-03)</i>" in t
     assert "2. <a href=\"https://www.tradingview.com/chart/?symbol=NVDA\">NVDA</a>" in t
     PRICES["053030"]["price"] = 7000.0

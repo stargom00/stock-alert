@@ -47,7 +47,7 @@ def test_register_marks_levels_already_passed(tmp_path):
                            _now("2026-11-21T21:00"), st, persist=False)
     a, n = st["items"]
     assert a["hit"] == [5, 10] and n["hit"] == [-5] and a["max"]["pct"] == 12.0      # 이미 넘은 단계는 지난 것으로
-    assert "+12.0%" in msg and "-7.0%" in msg and "⚠" in msg and "2027-05-20까지" in msg and "KRX:008700" in msg
+    assert "+12.0%" in msg and "-7.0%" in msg and "⚠" in msg and "2027-05-20까지" in msg and "company?q=008700" in msg
     # 같은 종목·같은 날을 다시 보내면 바꿔 넣는다(두 개가 되지 않는다)
     bt.register_text("매수추적 아남전자 008700 1100 2026-11-18", _prices({"008700": 1120.0}), _now("2026-11-21T21:00"), st, persist=False)
     assert len(st["items"]) == 2 and [x["buy"] for x in st["items"] if x["ticker"] == "008700"] == [1100.0]
