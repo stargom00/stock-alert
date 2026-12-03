@@ -2,6 +2,14 @@
 
 v2.30 이전 이력은 git log 커밋 메시지 참고.
 
+## v3.04 — 일봉 RSI 30/70 진입 알림 (2026-12-03)
+- 사용자: 트레이딩뷰에서 KODEX 코스닥150레버리지(233740) 차트가 Ultimate 전용이라 RSI 알림을 못 건다 → "얼마냐봇에 RSI 알림 추가 … 이거해줘". 선택: 일봉 · 장중 · 30/70.
+- `rsi_alert.py`: 일봉 종가 Wilder RSI(14, `signal_levels.rsi_wilder` = 트레이딩뷰 ta.rsi). 데이터 = `ma_cross.fetch_daily`(naver siseJson) + 지금가(naver 실시간).
+- 장중(2분마다): 어제 종가 RSI ≥ 30 → 지금가 넣은 RSI < 30 이면 "과매도 진입(잠정)", 70 위도 대칭. 종목·방향마다 하루 1회.
+- 20:20 KST 종가 점검: 종가로 진입했으면 "확정", 장중 알림 뒤 종가가 되돌아왔으면 "종가 복귀". 오늘 봉 없으면 판정 안 함.
+- `RSI` 현황 · `RSI추가 티커` · `RSI삭제 티커`. 기준선 env `RSI_ALERT_LOW/HIGH/LEN`. 상태 DATA_DIR/rsi_alert_state.json · rsi_alert_list.json.
+- 실데이터(NVDA 일봉) 진입일 집합 고정 + 경계 · 사보타주 5건 FAIL 확인. 233740 실데이터는 개발 환경에서 naver가 빈 응답이라 배포 후 `RSI`로 확인.
+
 ## v3.03 — KR 종목 링크 → 스캐너 종목 페이지 (2026-12-03)
 사용자 "봇 알림의 종목 링크는 아직 트레이딩뷰로 가" → "바꿔줘".
 - `autolink.stock_url()` 한 곳: KR(6자리, .KS/.KQ 있든 없든) = `SCANNER_URL/company?q=코드`, 그 밖 = 트레이딩뷰.

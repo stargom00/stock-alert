@@ -643,6 +643,7 @@ HELP_MESSAGE = (
     "• 📌 내 추적 트리거 도달 알림 (장중 2분마다 확인, v2.26)\n"
     "• 📐 빗각 접근(장중 선 ±3%) · 종가 점검(장 마감 뒤) — <code>빗각</code>으로 현황 (v2.56)\n"
     "• 📈 120·240일선 상향 돌파(장중 시도 · 종가 확정) — <code>이평</code> 현황 · <code>이평추가 티커</code> · <code>이평삭제 티커</code> (v2.58)\n"
+    "• 📊 일봉 RSI 30 아래·70 위 진입(장중 잠정 · 20:20 종가 점검) — <code>RSI</code> 현황 · <code>RSI추가 티커</code> · <code>RSI삭제 티커</code> (v3.04)\n"
     "• 📈 국내 전체 120·240일선 돌파 — 14:00 장중(잠정) · 20:20 마감 (v2.59) · 지금 받기 <code>이평전체</code> / <code>이평장중</code> (v2.64)\n"
     "• 📚 매일 훈련 알림(오늘 할 일 + 훈련 홈) — <code>훈련</code> · <code>훈련시간 09:30</code> · <code>훈련시간 10:00 한국</code> · <code>훈련끄기</code> (v2.60)\n"
     "• 아침 9시 시세 요약\n"
@@ -661,6 +662,8 @@ MENU_MESSAGE = (
     "<b>👀 내 감시</b>\n"
     "<code>이평</code> 120·240일선 거리\n"
     "<code>이평추가 티커</code> · <code>이평삭제 티커</code>\n"
+    "<code>RSI</code> 일봉 RSI 현황\n"
+    "<code>RSI추가 티커</code> · <code>RSI삭제 티커</code>\n"
     "<code>빗각</code> 빗각 현황\n\n"
     "<b>🔎 조회</b>\n"
     "<code>삼성전자</code> · <code>AAPL</code> 현재가\n"
@@ -729,6 +732,10 @@ def handle_message(text, chat_id):
         import ma_cross
         send_telegram(ma_cross.status_text(get_stock_data), chat_id)
         return
+    if text.upper() in ("RSI", "RSI현황"):   # v3.04 일봉 RSI 감시 현황
+        import rsi_alert
+        send_telegram(rsi_alert.status_text(get_stock_data), chat_id)
+        return
     if text in ("이평전체", "이평 전체", "이평장중", "이평마감", "이평 마감"):   # v2.87 이평마감 = 이평전체   # v2.64 국내 전체 120·240 돌파 지금 다시 받기
         import ma_cross
         send_telegram(ma_cross.on_demand(SCANNER_URL, _SCANNER_HEADERS, "intraday" if text == "이평장중" else "close"), chat_id)
@@ -778,6 +785,12 @@ def handle_message(text, chat_id):
         send_telegram(rs_strong.on_demand(SCANNER_URL, _SCANNER_HEADERS), chat_id)
         return
     _mc = text.split()
+    if len(_mc) == 2 and _mc[0].upper() in ("RSI추가", "RSI삭제"):   # v3.04
+        import rsi_alert
+        _t = resolve_ticker(_mc[1]).upper()
+        lst = rsi_alert.edit_list(_t, add=_mc[0].upper() == "RSI추가")
+        send_telegram(f"📊 RSI {_mc[0][3:]}: {_t}\n감시 중: {', '.join(lst)}", chat_id)
+        return
     if len(_mc) == 2 and _mc[0] in ("이평추가", "이평삭제"):
         import ma_cross
         _t = resolve_ticker(_mc[1]).upper()
@@ -3082,6 +3095,8 @@ import review
 review.register(schedule, get_stock_data, send_telegram, SCANNER_URL, _SCANNER_HEADERS)   # v2.95 토요일 09:05 KST 주간 리뷰
 import ma_cross  # v2.58 120·240일선 상향 돌파 — 장중 시도(잠정) 하루 1회 · 종가 확정(KR 20:20 KST · US 16:30 ET)
 ma_cross.register(schedule, get_stock_data, send_telegram, SCANNER_URL, _SCANNER_HEADERS)  # v2.59 KR 전체 14:00·20:20 KST
+import rsi_alert
+rsi_alert.register(schedule, get_stock_data, send_telegram)  # v3.04 일봉 RSI 30/70 진입(장중 잠정 · 20:20 종가)
 import training  # v2.60 매일 훈련 알림 — 요일별 오늘 할 일 + 매매 훈련 홈 링크(기본 오클랜드 09:30)
 training.register(schedule, send_telegram)
 
