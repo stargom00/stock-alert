@@ -88,3 +88,61 @@ def test_routing_order():
     i_list = src.index("if text in watch_notes_aliases():")
     i_add = src.index('if text.startswith(("관찰종목", "관찰 종목")):')
     assert i_del < i_list < i_add and src.count("watch_notes.register(schedule") == 1
+
+
+# ── v3.02 스캐너 관찰 목록 하나로 ─────────────────────────────────────────────
+import watch_notes as _wn
+
+
+class _R:
+    def __init__(self, p): self.p = p
+    def json(self): return self.p
+
+
+def _remote(monkeypatch, store, fail=False):
+    calls = []
+
+    def get(url, headers, timeout):
+        calls.append(("GET", url, headers))
+        return _R({"ok": False, "error": "401"} if fail else {"ok": True, "items": [dict(x) for x in store]})
+
+    def post(url, json, headers, timeout):
+        calls.append(("POST", url, json))
+        if url.endswith("/upsert"):
+            old = next((x for x in store if x["ticker"] == json["ticker"]), None)
+            (old.update(json) if old else store.append(dict(json)))
+        else:
+            store[:] = [x for x in store if x["ticker"] != json["ticker"]]
+        return _R({"ok": True})
+    monkeypatch.setattr(_wn, "_REMOTE", {"url": None, "headers": {}, "get": None, "post": None})
+    _wn.configure("https://scan/", {"X-Api-Read-Token": "t"}, get, post)
+    return calls
+
+
+def test_remote_add_memo_remove(monkeypatch):
+    store = [{"ticker": "195990", "name": "에이비프로바이오", "memo": "웹에서", "added": "2026-12-03", "source": "web"}]
+    calls = _remote(monkeypatch, store)
+    rs = lambda w: {"바이넥스": "053030"}.get(w)
+    out = _wn.add_text("관찰종목 바이넥스 20일선", rs, None, lambda t: {"price": 7000, "name": "바이넥스"})
+    assert "추가" in out and [x["ticker"] for x in store] == ["195990", "053030"] and store[1]["source"] == "bot"
+    assert calls[0] == ("GET", "https://scan/api/watch-list", {"X-Api-Read-Token": "t"})
+    assert ("POST", "https://scan/api/watch-list/upsert") == calls[1][:2]
+    lst = _wn.list_text(lambda t: {})
+    assert "에이비프로바이오" in lst and "웹에서" in lst and "바이넥스" in lst and "같은 목록" in lst
+    assert "뺐어" in _wn.remove("1", rs, None) and [x["ticker"] for x in store] == ["053030"]
+
+
+def test_remote_read_failure_is_visible(monkeypatch):
+    _remote(monkeypatch, [], fail=True)
+    assert "못 읽었어" in _wn.list_text(lambda t: {})
+    assert "저장 안 함" in _wn.add_text("관찰종목 005930 메모", lambda w: w, None, lambda t: {})
+
+
+def test_migrate_local_once(monkeypatch, tmp_path):
+    store = []
+    _remote(monkeypatch, store)
+    p = tmp_path / "watch_notes.json"
+    p.write_text('{"items":[{"ticker":"053030","name":"바이넥스","memo":"m","added":"2026-12-01","price_at_add":7000}]}', encoding="utf-8")
+    assert _wn.migrate_local(str(p)) == 1 and store[0]["added"] == "2026-12-01" and store[0]["price_at_add"] == 7000
+    assert not p.exists() and (tmp_path / "watch_notes.json.migrated").exists()
+    assert _wn.migrate_local(str(p)) == 0

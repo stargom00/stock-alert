@@ -3076,6 +3076,7 @@ turnover_alert.register(schedule, send_telegram, SCANNER_URL, _SCANNER_HEADERS) 
 import leaders_alert
 leaders_alert.register(schedule, send_telegram, SCANNER_URL, _SCANNER_HEADERS)   # v2.98 주도 섹터 · 매일 루틴(스캐너 v5.406)
 import watch_notes
+watch_notes.configure(SCANNER_URL, _SCANNER_HEADERS)   # v3.02 스캐너 관찰 목록 하나로(종목 페이지 + 관찰과 같은 목록)
 watch_notes.register(schedule, get_stock_data, send_telegram)   # v3.00 관찰 종목 매일 07:00 KST
 import buy_track
 buy_track.register(schedule, get_stock_data, send_telegram)   # v2.94 매수 종목 6개월 추적(매수가 대비 단계 알림)
