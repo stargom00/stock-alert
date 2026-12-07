@@ -1,0 +1,123 @@
+"""v3.06 섹터 수급 아침 알림 — 스캐너 v5.413 GET /api/sector-flow(테마 바구니 18개 외국인·기관 순매수 금액 5·20일).
+사용자 2026-12-07 "업종별, 섹터별, 테마 흐름이 양호한지 수급을 체크하고싶어. 국장" → 받는 시각 "다음 날 아침 08:00"(선택지 답).
+보내는 창: 평일 08:00~11:59 KST, 5분마다 — 판 날짜마다 한 번(DATA_DIR/sector_flow_alert_state.json). 휴장일 아침엔 새 판이 없어 안 보낸다.
+`수급` = 지금 판. 계산은 전부 스캐너 sector_flow.py — 여기는 받아서 보내기만. 표시 전용 · 측정 전.
+"""
+from __future__ import annotations
+
+import json
+import os
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
+import requests
+
+ALIASES = ("수급", "섹터수급", "섹터 수급")
+TOP, BOTTOM = 5, 3
+_cfg = {"url": None, "headers": None}
+
+
+def state_path():
+    d = os.environ.get("DATA_DIR", "/tmp")
+    try:
+        os.makedirs(d, exist_ok=True)
+    except OSError:
+        d = "/tmp"
+    return os.path.join(d, "sector_flow_alert_state.json")
+
+
+def _load(path=None):
+    try:
+        with open(path or state_path(), encoding="utf-8") as f:
+            st = json.load(f)
+        return st if isinstance(st, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _save(st, path=None):
+    path = path or state_path()
+    with open(path + ".tmp", "w", encoding="utf-8") as f:
+        json.dump(st, f, ensure_ascii=False)
+    os.replace(path + ".tmp", path)
+
+
+def window_open(now=None):
+    k = (now or datetime.now(ZoneInfo("UTC"))).astimezone(ZoneInfo("Asia/Seoul"))
+    return k.weekday() < 5 and 8 <= k.hour < 12
+
+
+def eok(x):
+    """억 원 → '+2.9조' / '−9,631억'."""
+    if x is None:
+        return "—"
+    sign = "+" if x > 0 else "−" if x < 0 else ""
+    a = abs(x)
+    return f"{sign}{a / 1e4:.1f}조" if a >= 1e4 else f"{sign}{a:,.0f}억"
+
+
+def _line(i, b):
+    good = " ✅" if b.get("good") else ""
+    return (f"{i}. <b>{b['name']}</b> {eok(b['fo5'])}{good}\n"
+            f"   외 {eok(b['f5'])} · 기 {eok(b['o5'])} · 20일 {eok(b['fo20'])} · 둘 다 순매수 {b['both5']}/{b['n_ok']}종목")
+
+
+def board_text(p, url=None):
+    s = p.get("snapshot")
+    if not s:
+        return "📊 섹터 수급 판이 아직 없어 — 거래일 장 마감 뒤 외국인·기관 값이 나오면 처음 만들어져."
+    bs = [b for b in s.get("baskets") or [] if b.get("n_ok")]
+    good = [b["name"] for b in bs if b.get("good")]
+    out = [f"📊 <b>섹터 수급</b> · {s['day'][5:]} 종가까지 (외국인+기관 순매수, 5일)", "",
+           f"✅ 양호(5·20일 둘 다 +) {len(good)}개: {', '.join(good) if good else '없음'}", "",
+           f"<b>들어오는 쪽</b> 상위 {TOP}"]
+    out += [_line(i + 1, b) for i, b in enumerate(bs[:TOP])]
+    out += ["", f"<b>빠지는 쪽</b> 하위 {BOTTOM}"]
+    out += [_line(len(bs) - BOTTOM + i + 1, b) for i, b in enumerate(bs[-BOTTOM:])]
+    miss = [b["name"] for b in s.get("baskets") or [] if not b.get("n_ok")]
+    tail = "<i>표시 전용 · 측정 전 · 합계는 시총 큰 종목이 좌우해"
+    tail += f" · ⚠ 못 받은 섹터: {', '.join(miss)}" if miss else ""
+    out += ["", tail + "</i>" + (f"\n{url}/leaders" if url else "")]
+    return "\n".join(out)
+
+
+def fetch(get=requests.get):
+    p = get(f"{_cfg['url']}/api/sector-flow", timeout=60, headers=_cfg["headers"]).json()
+    if not p.get("ok"):
+        raise RuntimeError(p.get("error") or "응답 오류")
+    return p
+
+
+def on_demand(get=requests.get):
+    try:
+        return board_text(fetch(get), _cfg["url"])
+    except Exception as e:
+        return f"📊 섹터 수급 조회 실패: {e}"
+
+
+def check(send, get=requests.get, state=None, now=None):
+    """아침 창에서, 아직 안 보낸 판이면 한 번 보낸다. 반환 = 보낸 판 날짜 또는 None."""
+    if not window_open(now):
+        return None
+    p = fetch(get)
+    s = p.get("snapshot")
+    st = state if state is not None else _load()
+    if not s or st.get("last_sent") == s["day"]:
+        print(f"[수급] 보낼 것 없음(판 {s and s['day']} · 보낸 판 {st.get('last_sent')})", flush=True)
+        return None
+    send(board_text(p, _cfg["url"]))
+    st["last_sent"] = s["day"]
+    if state is None:
+        _save(st)
+    return s["day"]
+
+
+def register(sched, send, scanner_url, scanner_headers=None):
+    _cfg["url"], _cfg["headers"] = scanner_url, scanner_headers
+
+    def run():
+        try:
+            check(send)
+        except Exception as e:
+            print(f"[수급] 확인 오류: {e}", flush=True)
+    sched.every(5).minutes.do(run)
