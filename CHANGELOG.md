@@ -2,6 +2,12 @@
 
 v2.30 이전 이력은 git log 커밋 메시지 참고.
 
+## v3.05 — 코스닥150레버리지 RSI를 코스닥 지수로 (2026-12-07)
+사용자 "코스닥 150레버리지에 rsi30미만, 70이상 알림 … 코스닥 지수기준으로 rsi 30미만, 70 이상으로 바꿔야돼".
+- `rsi_alert.SIGNAL_SOURCE = {"233740": "KOSDAQ"}` — 목록 종목은 그대로, RSI만 코스닥 지수(naver siseJson symbol=KOSDAQ 일봉 + 지수 지금 값)로 잰다.
+- 알림·`RSI` 명령: "코스닥 지수 기준 · KODEX 코스닥150레버리지(233740)" + 지수 값, 장중 알림엔 ETF 지금가도 한 줄.
+- 테스트: 233740이면 ETF 일봉을 읽지 않고 지수로 장중·종가 판정(사보타주 2건 FAIL 확인).
+
 ## v3.04 — 일봉 RSI 30/70 진입 알림 (2026-12-03)
 - 사용자: 트레이딩뷰에서 KODEX 코스닥150레버리지(233740) 차트가 Ultimate 전용이라 RSI 알림을 못 건다 → "얼마냐봇에 RSI 알림 추가 … 이거해줘". 선택: 일봉 · 장중 · 30/70.
 - `rsi_alert.py`: 일봉 종가 Wilder RSI(14, `signal_levels.rsi_wilder` = 트레이딩뷰 ta.rsi). 데이터 = `ma_cross.fetch_daily`(naver siseJson) + 지금가(naver 실시간).

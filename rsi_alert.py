@@ -12,11 +12,16 @@ RSI = 일봉 종가 Wilder RSI(14) — signal_levels.rsi_wilder(트레이딩뷰 
   · 종가 점검(20:20 KST, ma_cross KR 마감과 같은 시각): 종가 RSI가 30 아래로 들어왔으면 "확정",
     장중 알림이 있었는데 종가 RSI가 다시 30 이상이면 "종가 복귀". 해당 없으면 안 보낸다(로그만).
 대상: DATA_DIR/rsi_alert_list.json(`RSI추가`/`RSI삭제`), 없으면 DEFAULT_LIST.
+
+v3.05 사용자(2026-12-07): "코스닥 150레버리지에 rsi30미만, 70이상 알림 … 코스닥 지수기준으로 rsi 30미만, 70 이상으로 바꿔야돼".
+→ SIGNAL_SOURCE: 목록의 종목은 그대로 두고 RSI만 지수로 잰다(233740 → 코스닥 지수 KOSDAQ). 레버리지 ETF는 하루 등락이
+  2배라 RSI가 지수보다 쉽게 30·70을 넘는다. 데이터 = naver siseJson symbol=KOSDAQ(일봉) + m.stock.naver.com index basic(지금 값).
 """
 import os
+import requests
 from datetime import datetime, timedelta, timezone
 
-from ma_cross import fetch_daily, _read, _write, _data_dir
+from ma_cross import fetch_daily, parse_sise, UA, _read, _write, _data_dir
 from signal_levels import rsi_wilder
 from trendlines import market_of, market_open, session_date
 
@@ -26,6 +31,37 @@ LOW = float(os.environ.get("RSI_ALERT_LOW", "30"))
 HIGH = float(os.environ.get("RSI_ALERT_HIGH", "70"))
 DEFAULT_LIST = ["233740"]
 NAMES = {"233740": "KODEX 코스닥150레버리지"}
+SIGNAL_SOURCE = {"233740": "KOSDAQ"}         # 종목 → RSI를 잴 지수(v3.05)
+INDEX_NAMES = {"KOSDAQ": "코스닥 지수", "KOSPI": "코스피 지수"}
+
+
+def source_of(t):
+    return SIGNAL_SOURCE.get(str(t)[:6])
+
+
+def fetch_index(sym):
+    """naver 지수 일봉 [(date, close)]. 실패 None."""
+    try:
+        end = datetime.now(KST).date()
+        r = requests.get("https://api.finance.naver.com/siseJson.naver",
+                         params={"symbol": sym, "requestType": 1, "timeframe": "day",
+                                 "startTime": (end - timedelta(days=520)).strftime("%Y%m%d"),
+                                 "endTime": end.strftime("%Y%m%d")},
+                         headers={**UA, "Referer": "https://finance.naver.com/"}, timeout=10)
+        return parse_sise(r.text)
+    except Exception as e:
+        print(f"[RSI] {sym} 지수 일봉 조회 실패: {e}")
+        return None
+
+
+def index_price(sym):
+    """naver 지수 지금 값. 실패 None."""
+    try:
+        j = requests.get(f"https://m.stock.naver.com/api/index/{sym}/basic", headers=UA, timeout=10).json()
+        return float(str(j.get("closePrice")).replace(",", ""))
+    except Exception as e:
+        print(f"[RSI] {sym} 지수 지금 값 조회 실패: {e}")
+        return None
 
 
 # ── 순수 함수 ─────────────────────────────────────────────────────────
@@ -57,27 +93,38 @@ def _px(p, market):
     return f"₩{p:,.0f}" if market == "kr" else f"${p:,.2f}"
 
 
-def format_intraday(t, market, price, prev, cur, side):
+def _who(t, src):
+    """알림 제목줄 — 지수 기준이면 '코스닥 지수 기준 · 종목'."""
+    return f"{INDEX_NAMES.get(src, src)} 기준 · {_label(t)}" if src else _label(t)
+
+
+def _val(v, market, src):
+    return f"{v:,.2f}" if src else _px(v, market)
+
+
+def format_intraday(t, market, price, prev, cur, side, src=None, etf=None):
     lv = LOW if side == "low" else HIGH
     word = "과매도 진입" if side == "low" else "과매수 진입"
     arrow = "아래로" if side == "low" else "위로"
     icon = "📉" if side == "low" else "📈"
     return (f"{icon} <b>일봉 RSI {word}</b> (장중 · 잠정)\n"
-            f"· {_label(t)} 지금 {_px(price, market)} — RSI {cur:.1f} (어제 종가 {prev:.1f}) · {lv:.0f} {arrow}\n"
-            f"· 장중 RSI는 잠정치 — 종가 확정 후 판단 (20:20 종가 점검)")
+            f"· {_who(t, src)} 지금 {_val(price, market, src)} — RSI {cur:.1f} (어제 종가 {prev:.1f}) · {lv:.0f} {arrow}\n"
+            + (f"· {NAMES.get(t[:6], t)} 지금 {_px(etf, market)}\n" if src and etf else "")
+            + f"· 장중 RSI는 잠정치 — 종가 확정 후 판단 (20:20 종가 점검)")
 
 
 def format_close(rows, on):
     """rows: [(ticker, market, kind, close, prev, cur)] kind = 'low'|'high'|'fail_low'|'fail_high'."""
     out = [f"📊 <b>일봉 RSI 종가 점검</b> ({on})"]
     for t, mk, kind, close, prev, cur in rows:
+        src = source_of(t)
         if kind in ("low", "high"):
             lv = LOW if kind == "low" else HIGH
             w = "과매도" if kind == "low" else "과매수"
-            out.append(f"✅ {_label(t)} 종가 {_px(close, mk)} — RSI {cur:.1f} (어제 {prev:.1f}) · <b>{lv:.0f} {w} 확정</b>")
+            out.append(f"✅ {_who(t, src)} 종가 {_val(close, mk, src)} — RSI {cur:.1f} (어제 {prev:.1f}) · <b>{lv:.0f} {w} 확정</b>")
         else:
             lv = LOW if kind == "fail_low" else HIGH
-            out.append(f"↩️ {_label(t)} 종가 {_px(close, mk)} — 장중 {lv:.0f} 넘었다가 <b>종가 복귀</b> (RSI {cur:.1f})")
+            out.append(f"↩️ {_who(t, src)} 종가 {_val(close, mk, src)} — 장중 {lv:.0f} 넘었다가 <b>종가 복귀</b> (RSI {cur:.1f})")
     return "\n".join(out)
 
 
@@ -121,20 +168,22 @@ def check_intraday(get_price, send, now_kst=None, tickers=None, state=None, fetc
         on = str(session_date(mk, now))
         if st.get(f"{t}:low:intra") == on and st.get(f"{t}:high:intra") == on:
             continue
-        key = (t, on)
+        src = source_of(t)
+        key = (src or t, on)
         if key not in _confirmed_cache:         # 어제까지 확정 종가는 하루 동안 안 바뀐다
-            bars = fetch(t)
+            bars = fetch_index(src) if src else fetch(t)
             if bars:
                 _confirmed_cache[key] = [c for d, c in bars if str(d) < on]
         confirmed = _confirmed_cache.get(key)
-        price = (get_price(t) or {}).get("price")
-        if not price or not confirmed:
+        sig = index_price(src) if src else (get_price(t) or {}).get("price")
+        if not sig or not confirmed:
             continue
-        prev, cur = rsi_last(confirmed), rsi_last(confirmed + [price])
+        prev, cur = rsi_last(confirmed), rsi_last(confirmed + [sig])
         side = entered(prev, cur)
         if side and st.get(f"{t}:{side}:intra") != on:
             st[f"{t}:{side}:intra"] = on
-            send(format_intraday(t, mk, price, prev, cur, side))
+            etf = (get_price(t) or {}).get("price") if src else None
+            send(format_intraday(t, mk, sig, prev, cur, side, src=src, etf=etf))
             sent += 1
     if persist:
         _write(state_path(), st)
@@ -152,7 +201,8 @@ def close_check(send, now_kst=None, tickers=None, state=None, fetch=fetch_daily,
     for t in tickers:
         if st.get(f"{t}:close") == str(on):
             continue
-        bars = fetch(t)
+        src = source_of(t)
+        bars = fetch_index(src) if src else fetch(t)
         if not bars or bars[-1][0] != on:       # 휴장·데이터 지연 — 오늘 봉이 없으면 판정 안 함
             skipped.append(t)
             continue
@@ -181,17 +231,18 @@ def status_text(get_price, now_kst=None, tickers=None, fetch=fetch_daily):
     for t in (tickers if tickers is not None else load_list()):
         mk = market_of(t)
         on = str(session_date(mk, now))
-        price = (get_price(t) or {}).get("price")
-        bars = fetch(t)
+        src = source_of(t)
+        price = index_price(src) if src else (get_price(t) or {}).get("price")
+        bars = fetch_index(src) if src else fetch(t)
         if not price or not bars:
-            out.append(f"· {_label(t)} — 조회 실패")
+            out.append(f"· {_who(t, src)} — 조회 실패")
             continue
         confirmed = [c for d, c in bars if str(d) < on]
         prev, cur = rsi_last(confirmed), rsi_last(confirmed + [price])
         if prev is None or cur is None:
-            out.append(f"· {_label(t)} — 봉 부족")
+            out.append(f"· {_who(t, src)} — 봉 부족")
             continue
-        out.append(f"· {_label(t)} {_px(price, mk)} · RSI 지금 {cur:.1f} (잠정) · 어제 종가 {prev:.1f}")
+        out.append(f"· {_who(t, src)} {_val(price, mk, src)} · RSI 지금 {cur:.1f} (잠정) · 어제 종가 {prev:.1f}")
     return "\n".join(out)
 
 

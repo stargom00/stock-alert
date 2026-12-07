@@ -104,3 +104,28 @@ def test_close_check_confirms_and_fail_and_missing_bar():
 def test_default_list_is_kodex_kosdaq150_leverage():
     assert r.DEFAULT_LIST == ["233740"] and "233740" in r.format_close(
         [("233740", "kr", "low", 10000.0, 31.0, 29.0)], date(2026, 12, 3))
+
+
+def test_kosdaq150_leverage_uses_kosdaq_index(monkeypatch):
+    """v3.05 — 233740은 목록엔 그대로, RSI는 코스닥 지수 일봉·지금 값으로 잰다(ETF 일봉은 안 쓴다)."""
+    rows = nvda()
+    on = date(2026, 11, 5)
+    idx_bars = _confirmed_upto(rows, on)
+    asked = []
+    monkeypatch.setattr(r, "fetch_index", lambda s: (asked.append(s), idx_bars)[1])
+    monkeypatch.setattr(r, "index_price", lambda s: dict(rows)[on])
+    etf_fetch = lambda t: (_ for _ in ()).throw(AssertionError("ETF 일봉을 읽으면 안 된다"))
+    r._confirmed_cache.clear()
+    sent = []
+    now = datetime(2026, 11, 5, 10, 0, tzinfo=r.KST)           # KR 목요일 장중
+    n = r.check_intraday(lambda t: {"price": 9999.0}, sent.append, now_kst=now, tickers=["233740"],
+                         state={}, fetch=etf_fetch, persist=False)
+    assert asked == ["KOSDAQ"] and n == 1
+    assert "코스닥 지수 기준" in sent[0] and "30 아래로" in sent[0] and "₩9,999" in sent[0]
+    # 종가 점검도 지수 봉으로
+    monkeypatch.setattr(r, "fetch_index", lambda s: [(d, c) for d, c in rows if d <= on])
+    out = []
+    got = r.close_check(out.append, now_kst=datetime(2026, 11, 5, 20, 30, tzinfo=r.KST), tickers=["233740"],
+                        state={}, fetch=etf_fetch, persist=False)
+    assert got and got[0][2] == "low" and "코스닥 지수 기준" in out[0]
+    assert r.source_of("233740") == "KOSDAQ" and r.source_of("005930") is None
