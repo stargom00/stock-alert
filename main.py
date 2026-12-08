@@ -774,6 +774,10 @@ def handle_message(text, chat_id):
         import leaders_alert
         send_telegram(leaders_alert.on_demand(), chat_id)
         return
+    if text in ("120돌파", "120일선", "120일선돌파"):   # v3.08 120일선 돌파 장대양봉(스캐너 v5.416)
+        import ma120_break_alert
+        send_telegram(ma120_break_alert.on_demand(), chat_id)
+        return
     if text in ("대금폭발", "조용한대금", "거래대금폭발"):   # v3.07 조용하던 종목 거래대금 폭발(스캐너 v5.415)
         import quiet_burst_alert
         send_telegram(quiet_burst_alert.on_demand(), chat_id)
@@ -3100,6 +3104,8 @@ import sector_flow_alert
 sector_flow_alert.register(schedule, send_telegram, SCANNER_URL, _SCANNER_HEADERS)   # v3.06 섹터 수급 아침 08:00(스캐너 v5.413)
 import quiet_burst_alert
 quiet_burst_alert.register(schedule, send_telegram, SCANNER_URL, _SCANNER_HEADERS)   # v3.07 조용하던 종목 거래대금 폭발(스캐너 v5.415)
+import ma120_break_alert
+ma120_break_alert.register(schedule, send_telegram, SCANNER_URL, _SCANNER_HEADERS)   # v3.08 120일선 돌파 장대양봉(스캐너 v5.416)
 import watch_notes
 watch_notes.configure(SCANNER_URL, _SCANNER_HEADERS)   # v3.02 스캐너 관찰 목록 하나로(종목 페이지 + 관찰과 같은 목록)
 watch_notes.register(schedule, get_stock_data, send_telegram)   # v3.00 관찰 종목 매일 07:00 KST
