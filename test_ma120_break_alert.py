@@ -33,7 +33,7 @@ def test_sends_once_after_2020():
     g = _get({"ok": True, "ready": True, "day": "2026-12-08", "rows": [ROW]})
     assert m.check(sent.append, g, st, _at(20, 19)) == 0 and not g.calls
     assert m.check(sent.append, g, st, _at(20, 20)) == 1
-    assert "솔트룩스" in sent[0] and "+26.8%" in sent[0] and "company?q=304100" in sent[0]
+    assert "솔트룩스" in sent[0] and "+26.8%" in sent[0] and "symbol=KRX:304100" in sent[0]
     assert m.check(sent.append, g, st, _at(20, 30)) == 0 and len(sent) == 1
 
 

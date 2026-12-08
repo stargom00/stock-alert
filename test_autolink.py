@@ -6,7 +6,7 @@ import os
 import autolink as a
 
 TV = "https://www.tradingview.com/chart/?symbol="
-CO = "https://pullback2-production.up.railway.app/company?q="
+CO = "https://www.tradingview.com/chart/?symbol=KRX:"
 SURGE = ("💸 <b>장 시작 10분 — 돈 유입 급증 종목</b>\n\n"
          "· <b>범한퓨얼셀</b> (382900.KQ) +10.8% · 평소대비 <b>128.0배</b> · 거래대금 70억\n"
          "· <b>덕양에너젠</b> (0001A0.KQ) +19.1% · 평소대비 <b>99.4배</b> · 거래대금 8억\n"
@@ -40,7 +40,7 @@ def test_wired_into_send_telegram():
 
 
 def test_stock_url_one_place():
-    """v3.03 — KR은 종목 페이지, US는 트레이딩뷰. 봇 소스 어디에도 KRX 트레이딩뷰 링크를 직접 만들지 않는다(전부 stock_url)."""
+    """v3.10 — KR·US 모두 트레이딩뷰. 봇 소스 어디에도 KRX 링크·스캐너 종목 페이지 링크를 직접 만들지 않는다(전부 stock_url)."""
     import glob
     import os
     assert a.stock_url("005930.KS") == CO + "005930"
@@ -49,5 +49,6 @@ def test_stock_url_one_place():
     assert a.stock_url("BRK-B") == TV + "BRKB"
     root = os.path.dirname(os.path.abspath(__file__))
     bad = [p for p in glob.glob(os.path.join(root, "*.py"))
-           if not os.path.basename(p).startswith("test_") and "symbol=KRX" in open(p, encoding="utf-8").read()]
+           if not os.path.basename(p).startswith("test_") and os.path.basename(p) != "autolink.py"
+           and any(k in open(p, encoding="utf-8").read() for k in ("symbol=KRX", "/company?q="))]
     assert bad == []

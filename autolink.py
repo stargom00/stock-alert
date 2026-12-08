@@ -29,11 +29,12 @@ _AFTER_LINK = re.compile(r"</a>(?:</b>)?\s?\($")
 
 
 def stock_url(ticker) -> str:
-    """봇의 모든 종목 링크가 거치는 한 곳 — KR(6자리, .KS/.KQ 있든 없든) = 스캐너 종목 페이지, 그 밖 = 트레이딩뷰 차트."""
+    """봇의 모든 종목 링크가 거치는 한 곳 — 전부 트레이딩뷰 차트. KR(6자리, .KS/.KQ 있든 없든) = KRX:코드.
+    v3.10 사용자 2026-12-09 "종목이름누르면 그냥 트뷰 차트로 연결되게햐줘" (v3.03의 스캐너 종목 페이지 연결을 되돌림)."""
     t = str(ticker or "").upper().strip()
     code = t[:-3] if t.endswith((".KS", ".KQ")) else t
     if _KR_CODE.fullmatch(code):
-        return f"{SCANNER_URL}/company?q={code}"
+        return f"https://www.tradingview.com/chart/?symbol=KRX:{code}"
     return f"https://www.tradingview.com/chart/?symbol={t.replace('.', '').replace('-', '')}"
 
 

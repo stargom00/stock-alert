@@ -42,7 +42,7 @@ def test_text_real():
     assert "매일 루틴</b> · 11-27" in t and "쉬기" in t and "새 매수 없이 관심 목록만" in t
     assert t.count("   대장 ") == 5 and "<b>로봇</b> 100점 · 🆕" in t and "<b>원전</b>" not in t
     assert "새로 상위 5: 로봇, 화장품, 보안, 치매·아리바이오, 비만치료제" in t
-    assert "거래대금 순위 없음" in t and "RS 없음" in t and "https://x/leaders" in t and "/company?q=" in t
+    assert "거래대금 순위 없음" in t and "RS 없음" in t and "https://x/leaders" in t and "chart/?symbol=KRX:" in t
     s = copy.deepcopy(SNAP)
     for b in s["baskets"]:
         b["lead_days"] = 3

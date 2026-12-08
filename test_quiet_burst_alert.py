@@ -26,7 +26,7 @@ def at(h, m=0, d=8):
 def test_text_real():
     t = q.intraday_text(FX["rows"])
     assert t.startswith("💥 <b>조용하던 종목 거래대금 1000억↑</b>\n• <a href=")
-    assert "/company?q=067920\">이글루</a> <b>1,217억</b> (평소 56억 · 22배) · +29.6% · 12,550원" in t
+    assert "chart/?symbol=KRX:067920\">이글루</a> <b>1,217억</b> (평소 56억 · 22배) · +29.6% · 12,550원" in t
     s = q.summary_text(FX)
     assert "· 12-08 · 1종목" in s and "· 처음 19:" in s
     assert q.summary_text({**FX, "today": []}).endswith("— 없음")

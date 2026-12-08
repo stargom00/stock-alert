@@ -42,7 +42,7 @@ def test_text():
     t = ta.rank_text(_payload())
     assert "거래대금 상위 10</b> · 11-26" in t and "29,302억" in t and "5일째" in t
     assert "🆕(14위→)" in t and "▼1" in t and "새로 10위 안: 삼성전기" in t and "KB금융(7위→20위 밖)" in t
-    assert "company?q=000660" in t
+    assert "symbol=KRX:000660" in t
     assert "아직 없어" in ta.rank_text({"ok": True, "analysis": None})
 
 

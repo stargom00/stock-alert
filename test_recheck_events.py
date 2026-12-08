@@ -37,7 +37,7 @@ def test_format_links_and_memo():
     f = _load({"format_recheck_message"})["format_recheck_message"]
     msg = f(PAYLOAD)
     assert msg.startswith("📅 <b>오늘 열어볼 종목</b> · 2026-12-29")
-    assert 'company?q=259960">259960.KS</a> 크래프톤 구름 모양 확인' in msg
+    assert 'symbol=KRX:259960">259960.KS</a> 크래프톤 구름 모양 확인' in msg
     assert 'symbol=AAPL">AAPL</a> AAPL 실적' in msg and "<b>06:00</b>" in msg
     assert "· <b>03:00</b> FOMC" in msg
     assert "↳ 일목 선행구름 두꺼움" in msg and "↳ 이날 구름 꼬임 여부 &lt;b&gt;" in msg   # 메모 줄 + 이스케이프
@@ -87,7 +87,7 @@ def test_added_message_format_and_empty():
     msg = f({"events": [{"date": "2026-11-20", "ticker": "036890.KQ", "title": "📐 빗각×기준선 수렴 · 진성티이씨",
                          "memo": "빗각 9,000 <x>"}]})
     assert msg.startswith("📐 <b>빗각×기준선 수렴</b> · 새로 1종목 달력에 추가")
-    assert 'company?q=036890">📐 빗각×기준선 수렴 · 진성티이씨</a>' in msg and "빗각 9,000 &lt;x&gt;" in msg
+    assert 'symbol=KRX:036890">📐 빗각×기준선 수렴 · 진성티이씨</a>' in msg and "빗각 9,000 &lt;x&gt;" in msg
     assert "🗓 <b>11/20(금) 만남</b> · 1종목" in msg
 
 
