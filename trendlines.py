@@ -336,7 +336,7 @@ def status_text(get_price, now_kst=None, lines=None):
     return "\n".join(out)
 
 
-def register(sched, get_price, send, scanner_url=None, scanner_headers=None):
+def register(sched, get_price, send, scanner_url=None, scanner_headers=None, alerts=True):
     def safe(fn, name):
         def run():
             try:
@@ -347,6 +347,9 @@ def register(sched, get_price, send, scanner_url=None, scanner_headers=None):
     load_local()     # 레포 파일(폴백) 형식이 틀리면 기동 때 바로 실패
     if scanner_url:
         configure(scanner_url, scanner_headers)
+    if not alerts:                  # v3.09 사용자 2026-12-08 "빗각알림은 꺼줘" — 자동 알림만 끔, `빗각` 명령 조회는 그대로
+        print("[빗각] 자동 알림 꺼짐(접근·종가 점검)", flush=True)
+        return
     sched.every(5).minutes.do(safe(lambda: check_near(get_price, send), "접근"))
     sched.every().day.at("20:20", "Asia/Seoul").do(safe(lambda: close_check("kr", get_price, send), "KR 종가"))
     sched.every().day.at("16:30", "America/New_York").do(safe(lambda: close_check("us", get_price, send), "US 종가"))

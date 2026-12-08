@@ -88,7 +88,10 @@ def test_close_check_reports_missing_price():
 
 def test_main_wiring():
     src = open("main.py", encoding="utf-8").read()
-    assert "trendlines.register(schedule, get_stock_data, send_telegram, SCANNER_URL, _SCANNER_HEADERS)" in src
+    assert "trendlines.register(schedule, get_stock_data, send_telegram, SCANNER_URL, _SCANNER_HEADERS, alerts=False)" in src
+    # v3.09 빗각 알림 끔 — 수렴 자동 일정 스케줄도 실행 줄에서 빠져 있어야 한다
+    live = [l for l in src.splitlines() if not l.lstrip().startswith("#")]
+    assert not any(".do(check_added_events)" in l for l in live)
     assert 'if text in ("빗각", "빗각현황", "추세선"):' in src
 
 
@@ -230,3 +233,18 @@ def test_vol_line_only_under_breakout_row():
     ls = msg.split("\n")
     i = next(k for k, s in enumerate(ls) if "종가 돌파" in s)
     assert "돌파 거래량" in ls[i + 1]
+
+
+def test_register_alerts_off_schedules_nothing():
+    class S:
+        def __init__(self): self.n = 0
+        def every(self, *a):
+            self.n += 1
+            return self
+        def __getattr__(self, k): return self
+        def __call__(self, *a, **k): return self
+    s = S()
+    t.register(s, lambda tk: None, lambda m: None, alerts=False)
+    assert s.n == 0
+    t.register(s, lambda tk: None, lambda m: None)
+    assert s.n == 3

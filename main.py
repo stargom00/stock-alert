@@ -641,7 +641,7 @@ HELP_MESSAGE = (
     "• 급등락 알림 (5분마다 확인)\n"
     "• 🚀 일지 대기종목 피벗 돌파 알림 (1분마다 확인)\n"
     "• 📌 내 추적 트리거 도달 알림 (장중 2분마다 확인, v2.26)\n"
-    "• 📐 빗각 접근(장중 선 ±3%) · 종가 점검(장 마감 뒤) — <code>빗각</code>으로 현황 (v2.56)\n"
+    "• 📐 빗각 자동 알림 꺼짐(v3.09) — <code>빗각</code>으로 현황만\n"
     "• 📈 120·240일선 상향 돌파(장중 시도 · 종가 확정) — <code>이평</code> 현황 · <code>이평추가 티커</code> · <code>이평삭제 티커</code> (v2.58)\n"
     "• 📊 일봉 RSI 30 아래·70 위 진입(장중 잠정 · 20:20 종가 점검) — <code>RSI</code> 현황 · <code>RSI추가 티커</code> · <code>RSI삭제 티커</code> (v3.04)\n"
     "• 📈 국내 전체 120·240일선 돌파 — 14:00 장중(잠정) · 20:20 마감 (v2.59) · 지금 받기 <code>이평전체</code> / <code>이평장중</code> (v2.64)\n"
@@ -3082,7 +3082,7 @@ schedule.every(5).minutes.do(check_surge)
 schedule.every().day.at("09:00", "Asia/Seoul").do(morning_summary)
 schedule.every().day.at("08:50", "Asia/Seoul").do(watch_digest)      # v2.8 아침 관찰 다이제스트
 schedule.every().day.at("08:45", "Asia/Seoul").do(check_recheck_events)  # v2.50 달력 재확인 종목(스캐너 /api/user-events/due)
-schedule.every().day.at("08:46", "Asia/Seoul").do(check_added_events)  # v2.53 빗각×기준선 수렴 자동 일정(스캐너 /api/user-events/added)
+# v3.09 꺼짐(사용자 2026-12-08 "빗각알림은 꺼줘") — schedule.every().day.at("08:46", "Asia/Seoul").do(check_added_events)  # v2.53 빗각×기준선 수렴 자동 일정(스캐너 /api/user-events/added)
 schedule.every().day.at("16:00", "Asia/Seoul").do(scheduled_trading_value_report)  # 장 마감 후 거래대금 (KST)
 schedule.every().day.at("09:10", "Asia/Seoul").do(check_opening_surge)  # v2.13 장 시작 10분 돈 유입 급증
 schedule.every(10).minutes.do(check_money_flow)  # v2.17 돈의 흐름 데일리 리포트 발송 감시
@@ -3093,7 +3093,7 @@ register_macro_schedule(schedule)  # v2.31 매크로 아침 요약 (MACRO_TIME K
 import signal_tracker  # v2.37 코인 선물 RSI 신호 (자체 판정·Webhook·추적·09:00 NZ 요약, HTTP :$PORT)
 signal_tracker.register(schedule, send_telegram)
 import trendlines  # v2.56 빗각(추세선) 추적 — 장중 접근(선 ±3%) 하루 1회 · 장 마감 뒤 종가 점검(KR 20:20 KST · US 16:30 ET)
-trendlines.register(schedule, get_stock_data, send_telegram, SCANNER_URL, _SCANNER_HEADERS)   # v2.90 선 목록 = 스캐너 추적 장부
+trendlines.register(schedule, get_stock_data, send_telegram, SCANNER_URL, _SCANNER_HEADERS, alerts=False)   # v2.90 선 목록 = 스캐너 추적 장부
 import theme_ignite
 theme_ignite.register(schedule, send_telegram, SCANNER_URL, _SCANNER_HEADERS)   # v2.92 테마 점화(스캐너 v5.393 테마 바구니)
 import turnover_alert
