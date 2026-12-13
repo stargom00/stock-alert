@@ -16,6 +16,9 @@ import re
 # v3.03 사용자 2026-12-03 "봇 알림의 종목 링크는 아직 트레이딩뷰로 가" → "바꿔줘": KR 종목은 스캐너 종목 페이지로.
 SCANNER_URL = os.environ.get("SCANNER_URL", "https://pullback2-production.up.railway.app").rstrip("/")
 _KR_CODE = re.compile(r"[0-9][0-9A-Z]{5}")
+# v3.11 사용자 2026-12-13 종목판 기획 답 "내 레이아웃으로": 링크를 사용자 트레이딩뷰 레이아웃으로(스캐너 TV_LAYOUT_ID와 같은 값).
+TV_LAYOUT_ID = os.environ.get("TV_LAYOUT_ID", "0zrxNaq0")
+TV_CHART = f"https://www.tradingview.com/chart/{TV_LAYOUT_ID}/" if TV_LAYOUT_ID else "https://www.tradingview.com/chart/"
 
 NOT_TICKERS = {"USD", "KRW", "NZD", "KST", "NZST", "NZDT", "UTC", "ET", "EST", "EDT", "PST", "AM", "PM", "RSI", "ATR", "MA",
                "ETF", "ETN", "KR", "US", "OK", "NO", "R", "TP", "SL"}
@@ -29,13 +32,38 @@ _AFTER_LINK = re.compile(r"</a>(?:</b>)?\s?\($")
 
 
 def stock_url(ticker) -> str:
-    """봇의 모든 종목 링크가 거치는 한 곳 — 전부 트레이딩뷰 차트. KR(6자리, .KS/.KQ 있든 없든) = KRX:코드.
+    """봇의 모든 종목 링크가 거치는 한 곳 — 전부 트레이딩뷰 차트(v3.11부터 사용자 레이아웃). KR(6자리, .KS/.KQ 있든 없든) = KRX:코드.
     v3.10 사용자 2026-12-09 "종목이름누르면 그냥 트뷰 차트로 연결되게햐줘" (v3.03의 스캐너 종목 페이지 연결을 되돌림)."""
     t = str(ticker or "").upper().strip()
     code = t[:-3] if t.endswith((".KS", ".KQ")) else t
     if _KR_CODE.fullmatch(code):
-        return f"https://www.tradingview.com/chart/?symbol=KRX:{code}"
-    return f"https://www.tradingview.com/chart/?symbol={t.replace('.', '').replace('-', '')}"
+        return f"{TV_CHART}?symbol=KRX:{code}"
+    return f"{TV_CHART}?symbol={t.replace('.', '').replace('-', '')}"
+
+
+_TV_HREF = re.compile(r'<a href="https://www\.tradingview\.com/chart/(?:[A-Za-z0-9]+/)?\?symbol=(?:KRX:)?([A-Z0-9]{1,10})"[^>]*>(.*?)</a>', re.S)
+
+
+def symbols_in(text: str) -> list:
+    """v3.11 링크가 붙은 메시지 → [{sym, name}](순서 유지, 중복 제거). 종목판 기록용 — 링크가 곧 '이 메시지가 가리킨 종목'."""
+    out, seen = [], set()
+    for sym, name in _TV_HREF.findall(text or ""):
+        if sym in seen:
+            continue
+        seen.add(sym)
+        out.append({"sym": sym, "name": re.sub(r"<[^>]+>", "", name).strip()[:40]})
+    return out
+
+
+def board_payload(text: str):
+    """종목판 기록 body {items, label} — 링크 종목이 없으면 None. label = 첫 줄(태그·앞 기호 제거, 30자;
+    스캐너 alert_board.label_of와 같은 규칙)."""
+    items = symbols_in(text)
+    if not items:
+        return None
+    first = (text or "").strip().splitlines()[0]
+    first = re.sub(r"^[^\w가-힣]+", "", re.sub(r"<[^>]+>", "", first)).strip()
+    return {"items": items, "label": first[:30] or "알림"}
 
 
 def _link(text: str, ticker: str) -> str:

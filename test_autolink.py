@@ -5,8 +5,8 @@ import os
 
 import autolink as a
 
-TV = "https://www.tradingview.com/chart/?symbol="
-CO = "https://www.tradingview.com/chart/?symbol=KRX:"
+TV = "https://www.tradingview.com/chart/0zrxNaq0/?symbol="
+CO = "https://www.tradingview.com/chart/0zrxNaq0/?symbol=KRX:"
 SURGE = ("💸 <b>장 시작 10분 — 돈 유입 급증 종목</b>\n\n"
          "· <b>범한퓨얼셀</b> (382900.KQ) +10.8% · 평소대비 <b>128.0배</b> · 거래대금 70억\n"
          "· <b>덕양에너젠</b> (0001A0.KQ) +19.1% · 평소대비 <b>99.4배</b> · 거래대금 8억\n"
@@ -36,7 +36,7 @@ def test_shapes():
 def test_wired_into_send_telegram():
     src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "main.py"), encoding="utf-8").read()
     body = src[src.index("def send_telegram("):src.index("def format_alert_problems_message")]
-    assert body.count('"text": autolink.autolink(message)') == 1 and '"is_disabled": True' in body
+    assert body.count('text = autolink.autolink(message)') == 1 and '"text": text' in body and '"is_disabled": True' in body
 
 
 def test_stock_url_one_place():
@@ -52,3 +52,21 @@ def test_stock_url_one_place():
            if not os.path.basename(p).startswith("test_") and os.path.basename(p) != "autolink.py"
            and any(k in open(p, encoding="utf-8").read() for k in ("symbol=KRX", "/company?q="))]
     assert bad == []
+
+
+def test_symbols_in_and_board_payload():
+    """v3.11 링크 → 종목판 기록. 실제 급증 메시지 모양."""
+    out = a.autolink(SURGE + "\n종목: <b>NVIDIA</b> (NVDA)")
+    assert a.symbols_in(out) == [{"sym": "382900", "name": "범한퓨얼셀"}, {"sym": "0001A0", "name": "덕양에너젠"},
+                                 {"sym": "NVDA", "name": "NVIDIA"}]
+    assert a.board_payload(a.autolink(SURGE)) == {"items": [{"sym": "382900", "name": "범한퓨얼셀"}, {"sym": "0001A0", "name": "덕양에너젠"}],
+                                                  "label": "장 시작 10분 — 돈 유입 급증 종목"}
+    assert a.board_payload("링크 없음") is None
+
+
+def test_send_telegram_logs_board():
+    src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "main.py"), encoding="utf-8").read()
+    body = src[src.index("def send_telegram"):src.index("def log_board_symbols")]
+    assert body.count("log_board_symbols(text)") == 1 and "autolink.autolink(message)" in body
+    lb = src[src.index("def log_board_symbols"):src.index("def format_alert_problems_message")]
+    assert "/api/alert-board/log" in lb and "threading.Thread" in lb and "timeout=8" in lb

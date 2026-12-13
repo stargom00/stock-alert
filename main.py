@@ -559,12 +559,33 @@ def send_telegram(message, chat_id=None):
     cid = chat_id or TELEGRAM_CHAT_ID
     url = f"https://api.telegram.org/bot{TELEGRAM_TOKEN}/sendMessage"
     import autolink   # v2.99 종목 이름 자동 링크(모든 메시지) · 링크 미리보기 끔(링크가 많아져 카드가 메시지를 덮지 않게)
-    payload = {"chat_id": cid, "text": autolink.autolink(message), "parse_mode": "HTML",
+    text = autolink.autolink(message)
+    payload = {"chat_id": cid, "text": text, "parse_mode": "HTML",
                "link_preview_options": {"is_disabled": True}}
     try:
         requests.post(url, json=payload, timeout=10)
     except Exception as e:
         print(f"[텔레그램 오류] {e}")
+    log_board_symbols(text)
+
+
+def log_board_symbols(text):
+    """v3.11 보낸 메시지 속 종목(트레이딩뷰 링크)을 스캐너 알림 종목판(v5.422 POST /api/alert-board/log)에 기록.
+    사용자 2026-12-13 "알림봇에서 오는 모든 종목을 트레이딩뷰에서 모아서 보고싶어". 백그라운드 스레드 · 실패는 로그만(알림 발송과 무관)."""
+    import autolink
+    body = autolink.board_payload(text)
+    if not body or not _SCANNER_HEADERS:
+        return
+
+    def _go():
+        try:
+            r = requests.post(f"{SCANNER_URL.rstrip('/')}/api/alert-board/log", json=body, headers=_SCANNER_HEADERS, timeout=8)
+            if r.status_code != 200:
+                print(f"[종목판] 기록 실패 HTTP {r.status_code}: {r.text[:120]}")
+        except Exception as e:
+            print(f"[종목판] 기록 실패: {e}")
+    import threading
+    threading.Thread(target=_go, daemon=True).start()
 
 
 def format_alert_problems_message(problems):
