@@ -17,7 +17,9 @@ import re
 SCANNER_URL = os.environ.get("SCANNER_URL", "https://pullback2-production.up.railway.app").rstrip("/")
 _KR_CODE = re.compile(r"[0-9][0-9A-Z]{5}")
 # v3.11 사용자 2026-12-13 종목판 기획 답 "내 레이아웃으로": 링크를 사용자 트레이딩뷰 레이아웃으로(스캐너 TV_LAYOUT_ID와 같은 값).
-TV_LAYOUT_ID = os.environ.get("TV_LAYOUT_ID", "0zrxNaq0")
+# v3.12: 기본은 레이아웃 없이. 레이아웃 주소(chart/<id>/)는 그 계정으로 로그인한 브라우저에서만 열린다 — 텔레그램 앱 안 브라우저처럼
+# 로그인이 안 된 곳에선 "Chart Not Found"가 뜬다(사용자 2026-12-14 아이폰 캡처). 레이아웃 링크는 스캐너 종목판(로그인된 PC 브라우저)에서만 쓴다.
+TV_LAYOUT_ID = os.environ.get("TV_LAYOUT_ID", "")
 TV_CHART = f"https://www.tradingview.com/chart/{TV_LAYOUT_ID}/" if TV_LAYOUT_ID else "https://www.tradingview.com/chart/"
 
 NOT_TICKERS = {"USD", "KRW", "NZD", "KST", "NZST", "NZDT", "UTC", "ET", "EST", "EDT", "PST", "AM", "PM", "RSI", "ATR", "MA",

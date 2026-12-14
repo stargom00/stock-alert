@@ -5,8 +5,8 @@ import os
 
 import autolink as a
 
-TV = "https://www.tradingview.com/chart/0zrxNaq0/?symbol="
-CO = "https://www.tradingview.com/chart/0zrxNaq0/?symbol=KRX:"
+TV = "https://www.tradingview.com/chart/?symbol="
+CO = "https://www.tradingview.com/chart/?symbol=KRX:"
 SURGE = ("💸 <b>장 시작 10분 — 돈 유입 급증 종목</b>\n\n"
          "· <b>범한퓨얼셀</b> (382900.KQ) +10.8% · 평소대비 <b>128.0배</b> · 거래대금 70억\n"
          "· <b>덕양에너젠</b> (0001A0.KQ) +19.1% · 평소대비 <b>99.4배</b> · 거래대금 8억\n"
@@ -70,3 +70,10 @@ def test_send_telegram_logs_board():
     assert body.count("log_board_symbols(text)") == 1 and "autolink.autolink(message)" in body
     lb = src[src.index("def log_board_symbols"):src.index("def format_alert_problems_message")]
     assert "/api/alert-board/log" in lb and "threading.Thread" in lb and "timeout=8" in lb
+
+
+def test_default_link_has_no_layout_and_symbols_in_reads_both():
+    """v3.12 기본 링크는 로그인 없이 열리는 주소. 레이아웃이 붙은 옛 링크도 종목판 기록은 읽는다."""
+    assert a.TV_LAYOUT_ID == "" and a.stock_url("294570.KQ") == "https://www.tradingview.com/chart/?symbol=KRX:294570"
+    old = '<a href="https://www.tradingview.com/chart/0zrxNaq0/?symbol=KRX:294570">쿠콘</a>'
+    assert a.symbols_in(old) == [{"sym": "294570", "name": "쿠콘"}]
