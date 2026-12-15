@@ -695,6 +695,7 @@ MENU_MESSAGE = (
     "<code>거래대금</code> 거래대금 상위 10 · 순위 변화\n"
     "<code>주도</code> 주도 섹터 · 매일 루틴(시장→섹터→대장)\n"
     "<code>수급</code> 섹터 수급(외국인+기관 순매수 5·20일) · 평일 아침 08:00 자동\n"
+    "<code>동시호가</code> 장 마감 동시호가가 평소보다 터진 종목 · 평일 15:32 이후 자동\n"
     "<code>대금폭발</code> 조용하던 종목(20일 평균 100억↓) 오늘 거래대금 1000억↑ · 장중 자동 + 20:20 정리\n"
     "<code>관찰종목 이름 메모</code> 관찰 종목 기록(매일 07:00 목록) · <code>관찰종목</code> 목록 · <code>관찰종목삭제 번호</code>\n"
     "<code>매수추적</code> 내 매수 종목 6개월 추적 현황\n"
@@ -794,6 +795,10 @@ def handle_message(text, chat_id):
     if text in ("주도", "주도섹터", "주도 섹터", "루틴", "매일루틴", "매일 루틴"):   # v2.98 주도 섹터 · 매일 루틴(스캐너 v5.406)
         import leaders_alert
         send_telegram(leaders_alert.on_demand(), chat_id)
+        return
+    if text in ("동시호가", "종가동시호가", "마감동시호가"):   # v3.13 장 마감 동시호가(스캐너 v5.448)
+        import close_auction_alert
+        send_telegram(close_auction_alert.on_demand(), chat_id)
         return
     if text in ("120돌파", "120일선", "120일선돌파"):   # v3.08 120일선 돌파 장대양봉(스캐너 v5.416)
         import ma120_break_alert
@@ -3125,6 +3130,8 @@ import sector_flow_alert
 sector_flow_alert.register(schedule, send_telegram, SCANNER_URL, _SCANNER_HEADERS)   # v3.06 섹터 수급 아침 08:00(스캐너 v5.413)
 import quiet_burst_alert
 quiet_burst_alert.register(schedule, send_telegram, SCANNER_URL, _SCANNER_HEADERS)   # v3.07 조용하던 종목 거래대금 폭발(스캐너 v5.415)
+import close_auction_alert
+close_auction_alert.register(schedule, send_telegram, SCANNER_URL, _SCANNER_HEADERS)   # v3.13 장 마감 동시호가(스캐너 v5.448)
 import ma120_break_alert
 ma120_break_alert.register(schedule, send_telegram, SCANNER_URL, _SCANNER_HEADERS)   # v3.08 120일선 돌파 장대양봉(스캐너 v5.416)
 import watch_notes
