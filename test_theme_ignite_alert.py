@@ -9,7 +9,7 @@ m._cfg["url"] = "http://x"
 RULE = {"ign_mult": 3.0, "ign_chg": 3.0, "ign_quiet": 10, "ign_min_eok": 300.0}
 DAY = "2026-12-16"          # 수요일
 # 스캐너가 실제로 만든 줄(2026-12-03 네이버 테마 지역화폐 — 로컬 실행 결과)
-LOCAL = {"id": "nv_575", "name": "지역화폐", "value_eok": 316.5, "avg_eok": 30.4, "mult": 10.42, "chg_med": 12.03, "n": 5, "n_up10": 3, "n_limit": 0, "also": [],
+LOCAL = {"nth": 1, "since": None, "nth_open": False, "id": "nv_575", "name": "지역화폐", "value_eok": 316.5, "avg_eok": 30.4, "mult": 10.42, "chg_med": 12.03, "n": 5, "n_up10": 3, "n_limit": 0, "also": [],
          "top": [{"ticker": "294570.KQ", "name": "쿠콘", "value_eok": 120.0, "chg": 14.6}, {"ticker": "094480.KQ", "name": "갤럭시아머니트리", "value_eok": 90.0, "chg": 9.3},
                  {"ticker": "053580.KQ", "name": "웹케시", "value_eok": 50.0, "chg": 6.8}]}
 
@@ -44,8 +44,8 @@ def resp(now_ignite=(), now_date=DAY, recent=(), own_last=DAY, wide_last=DAY, er
 
 def test_live_text_and_links():
     t = m.live_text(DAY, [{**LOCAL, "also": ["가", "나", "다", "라"]}], RULE)
-    assert "새로 뜬 테마</b> · 12-16 장중(잠정)" in t and "<b>지역화폐</b> 10.4배 · 316억 · 가운데 +12.0%" in t and "(같이: 가, 나, 다 외 1)" in t
-    assert "symbol=KRX:294570" in t and "쿠콘</a> +14.6%" in t and "3배↑" in t and "10거래일 만에 처음" in t and "측정 전" in t
+    assert "테마 신호</b> · 12-16 장중(잠정)" in t and "🥇 <b>첫 신호</b> — <b>지역화폐</b> 10.4배 · 316억 · 가운데 +12.0%" in t and "(같이: 가, 나, 다 외 1)" in t
+    assert "symbol=KRX:294570" in t and "쿠콘</a> +14.6%" in t and "3배↑" in t and "첫 신호 = 10거래일 만에 처음" in t and "측정 전" in t
     assert m.eok(15876) == "1.6조" and m.eok(316.5) == "316억"
 
 
@@ -57,7 +57,7 @@ def test_live_sends_new_only_and_caps():
     assert m.check(sent.append, g, st, _at(10, 5)) == 0 and len(sent) == 1                # 같은 테마 다시 안 보냄
     g = _get(resp(now_ignite=[LOCAL, it("a", "A", 9), it("b", "B", 8), it("c", "C", 7)]))
     assert m.check(sent.append, g, st, _at(11, 0)) == 1 and "<b>A</b>" in sent[1] and "<b>B</b>" in sent[1] and "<b>C</b>" not in sent[1]   # 하루 3개
-    assert m.check(sent.append, g, st, _at(11, 5)) == 0 and len(g.calls) == 1             # 다 찼으면 조회도 안 함
+    assert m.check(sent.append, g, st, _at(11, 5)) == 0 and len(g.calls) == 2 and len(sent) == 2   # 첫 신호는 찼다 — 이어지는 신호 자리가 남아 조회는 한다(v3.15)
     assert list(st["sent"]) == ["nv_575", "a", "b"]
 
 
@@ -75,7 +75,7 @@ def test_summary_confirmed_dropped_and_once():
     g = _get(resp(recent=[(DAY, [it("nv_575", "지역화폐", 10.4, also=["A"])] + [it(f"k{i}", f"K{i}") for i in range(9)]), ("2026-12-10", [it("z", "Z")])]))
     assert m.check(sent.append, g, st, _at(20, 25)) == 1
     t = sent[0]
-    assert "종가 확정</b> · 12-16 · 10개" in t and "<b>지역화폐</b>" in t and "외 2개" in t and "<b>K7</b>" not in t and "<b>Z</b>" not in t
+    assert "종가 확정</b> · 12-16 · 첫 신호 10개 · 이어지는 신호 0개" in t and "<b>지역화폐</b>" in t and "외 2개" in t and "<b>K7</b>" not in t and "<b>Z</b>" not in t
     assert "장중에 떴다가 종가엔 빠짐: X" in t and "빠짐: X, " not in t                                              # A는 '같이'로 확정에 들어 있다
     assert m.check(sent.append, g, st, _at(20, 30)) == 0 and len(g.calls) == 1                                     # 하루 한 번
 
@@ -106,9 +106,9 @@ def test_state_resets_next_day_and_on_demand():
     assert m.check(sent.append, _get(resp(now_ignite=[LOCAL], wide_last="2026-12-15", own_last="2026-12-15")), st, _at(10, 0)) == 1
     assert st["day"] == DAY and list(st["sent"]) == ["nv_575"] and st["summary"] is False
     t = m.on_demand(_get(resp(now_ignite=[LOCAL], wide_last="2026-12-15", recent=[("2026-12-10", [it("z", "Z", 5.28)])])))
-    assert "장중(잠정)" in t and "<b>12-10</b> Z 5.3배" in t
+    assert "장중(잠정)" in t and "<b>12-10</b> Z 5.3배(첫)" in t
     t = m.on_demand(_get(resp(now_ignite=[LOCAL], recent=[(DAY, [LOCAL])])))                                       # 오늘 기록이 쌓인 뒤엔 잠정 줄을 따로 안 보인다
-    assert "잠정" not in t and "<b>12-16</b> 지역화폐 10.4배" in t
+    assert "잠정" not in t and "<b>12-16</b> 지역화폐 10.4배(첫)" in t
     assert "새로 뜬 테마 없음" in m.on_demand(_get(resp()))
     assert "조회 실패" in m.on_demand(_get({"ok": False, "error": "x"}))
 
@@ -118,3 +118,25 @@ def test_registered_in_main():
     assert src.count("theme_ignite_alert.register(schedule, send_telegram, SCANNER_URL, _SCANNER_HEADERS)") == 1
     assert src.count("theme_ignite_alert.on_demand()") == 1 and "<code>새테마</code>" in src
     assert not set(m.ALIASES) & {"테마", "테마점화", "테마 점화", "바구니"}                                           # 기존 테마 바구니 명령과 안 겹친다
+
+
+def test_nth_tags_and_followups_have_own_cap():
+    assert m.nth_tag({"nth": 1}) == "🥇 <b>첫 신호</b>" and m.nth_tag({}) == "🥇 <b>첫 신호</b>"
+    assert m.nth_tag({"nth": 3, "since": "2026-12-03"}) == "🔁 <b>3번째 신호</b> · 첫 신호 12-03"
+    assert m.nth_tag({"nth": 2, "nth_open": True, "since": "2026-12-03"}) == "🔁 <b>2번째 이상 신호</b> · 첫 신호 12-03"
+    f = lambda i, n: {**it(i, i.upper()), "nth": n, "since": None if n == 1 else "2026-12-03"}
+    sent, st = [], {}
+    g = _get(resp(now_ignite=[f("a", 1), f("b", 1), f("c", 1), f("d", 1), f("p", 2), f("q", 3), f("r", 2), f("s", 4)], wide_last="2026-12-15", own_last="2026-12-15"))
+    assert m.check(sent.append, g, st, _at(10, 0)) == 1
+    t = sent[0]
+    assert t.count("🥇") == 3 and t.count("🔁") == 3 and "<b>D</b>" not in t and "<b>S</b>" not in t and "3번째 신호</b> · 첫 신호 12-03 — <b>Q</b>" in t
+    assert list(st["sent"]) == ["a", "b", "c"] and list(st["more"]) == ["p", "q", "r"]
+    assert m.check(sent.append, g, st, _at(10, 5)) == 0 and len(g.calls) == 1                      # 둘 다 찼으면 조회도 안 함
+    # 첫 신호가 찼어도 이어지는 신호 자리는 남아 있으면 보낸다
+    st2 = {"day": DAY, "sent": {"a": "A", "b": "B", "c": "C"}, "more": {}, "summary": False}
+    assert m.check(sent.append, _get(resp(now_ignite=[f("d", 1), f("p", 2)], wide_last="2026-12-15", own_last="2026-12-15")), st2, _at(11, 0)) == 1
+    assert "<b>P</b>" in sent[-1] and "<b>D</b>" not in sent[-1]
+    # 확정 정리: 장중에 보낸 이어지는 신호가 종가에 빠졌으면 같이 알린다
+    st3 = {"day": DAY, "sent": {"a": "A"}, "more": {"p": "P", "q": "Q"}, "summary": False}
+    assert m.check(sent.append, _get(resp(recent=[(DAY, [f("a", 1), f("p", 2)])])), st3, _at(20, 30)) == 1
+    assert "첫 신호 1개 · 이어지는 신호 1개" in sent[-1] and "빠짐: Q" in sent[-1]

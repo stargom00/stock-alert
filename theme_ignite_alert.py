@@ -1,4 +1,6 @@
 """v3.14 새로 뜬 테마 알림 — 스캐너 v5.451 GET /api/theme-money 의 ignite.
+v3.15 몇 번째 신호인지(스캐너 v5.452 nth) — 사용자 2026-12-15 "첫 신호는 첫신호라고 알려줘 … 각 몇번째인지알려주면 좋을듯":
+  줄마다 🥇 첫 신호 / n번째 신호(첫 신호 날짜)를 붙이고, 이어지는 신호(2번째 이상)도 장중에 하루 최대 MORE_CAP개 알린다.
 사용자 2026-12-15 "초반에 12월 3일 이때 내가 알아야돼. 방법찾아봐" → "응. 알림은 봇으로도 보내주고, 홈에 만든 테마 페이지에서도 확인할 수 잇게해줘"
 - 장중(평일 09:10~15:30 KST, 5분마다): 그 시각까지 쌓인 거래대금으로 새로 뜬 테마가 생기면 바로 보낸다(잠정). 하루 최대 DAY_CAP개, 테마당 한 번.
 - 장 마감 뒤(20:20~21:30): 스캐너의 오늘 기록이 생기면 확정 정리를 한 번 — 종가로 확정된 테마 + 장중에 떴다가 빠진 테마.
@@ -20,7 +22,7 @@ ALIASES = ("새테마", "새로뜬테마", "새로 뜬 테마", "테마돈", "�
 KST = ZoneInfo("Asia/Seoul")
 LIVE_FROM, LIVE_TO = (9, 10), (15, 30)
 SUM_FROM, SUM_GIVE_UP = (20, 20), (21, 30)
-DAY_CAP, SUM_CAP = 3, 8
+DAY_CAP, MORE_CAP, SUM_CAP = 3, 3, 8
 _cfg = {"url": None, "headers": None}
 
 
@@ -54,26 +56,35 @@ def eok(v):
 
 
 def tail(rule):
-    return (f"<i>새로 뜸 = 쏠림(그날 거래대금 ÷ 20일 평균) {rule['ign_mult']:g}배↑ · 구성 종목 가운데 등락 +{rule['ign_chg']:g}%↑ · "
-            f"{rule['ign_min_eok']:g}억↑인 날이 {rule['ign_quiet']}거래일 만에 처음 · 거래량은 관심의 크기만 — 방향은 종가와 캔들 위치 · "
+    return (f"<i>신호 = 쏠림(그날 거래대금 ÷ 20일 평균) {rule['ign_mult']:g}배↑ · 구성 종목 가운데 등락 +{rule['ign_chg']:g}%↑ · "
+            f"{rule['ign_min_eok']:g}억↑인 날 · 첫 신호 = {rule['ign_quiet']}거래일 만에 처음, n번째 = 그 뒤로 안 끊기고 이어진 강한 날 · 거래량은 관심의 크기만 — 방향은 종가와 캔들 위치 · "
             f"임시로 정한 값 · 측정 전</i>")
+
+
+def nth_tag(i):
+    n = i.get("nth") or 1
+    if n == 1:
+        return "🥇 <b>첫 신호</b>"
+    since = f" · 첫 신호 {i['since'][5:]}" if i.get("since") else ""
+    return f"🔁 <b>{n}번째{' 이상' if i.get('nth_open') else ''} 신호</b>{since}"
 
 
 def item_lines(i):
     also = f" <i>(같이: {', '.join(i['also'][:3])}{' 외 ' + str(len(i['also']) - 3) if len(i['also']) > 3 else ''})</i>" if i.get("also") else ""
     top = " · ".join(f"<a href=\"{stock_url(t['ticker'])}\">{t['name']}</a>{'' if t.get('chg') is None else f' {t['chg']:+.1f}%'}" for t in i.get("top") or [])
-    return [f"• <b>{i['name']}</b> {i['mult']:.1f}배 · {eok(i['value_eok'])} · 가운데 {i['chg_med']:+.1f}%{also}"] + ([f"   {top}"] if top else [])
+    return [f"{nth_tag(i)} — <b>{i['name']}</b> {i['mult']:.1f}배 · {eok(i['value_eok'])} · 가운데 {i['chg_med']:+.1f}%{also}"] + ([f"   {top}"] if top else [])
 
 
 def live_text(day, items, rule):
-    out = [f"🔥 <b>새로 뜬 테마</b> · {day[5:]} 장중(잠정)"]
+    out = [f"🔥 <b>테마 신호</b> · {day[5:]} 장중(잠정)"]
     for i in items:
         out += item_lines(i)
     return "\n".join(out + [tail(rule)])
 
 
 def summary_text(day, items, dropped, rule):
-    out = [f"🔥 <b>새로 뜬 테마 — 종가 확정</b> · {day[5:]} · {len(items)}개"]
+    n1 = sum(1 for i in items if (i.get("nth") or 1) == 1)
+    out = [f"🔥 <b>테마 신호 — 종가 확정</b> · {day[5:]} · 첫 신호 {n1}개 · 이어지는 신호 {len(items) - n1}개"]
     for i in items[:SUM_CAP]:
         out += item_lines(i)
     if len(items) > SUM_CAP:
@@ -101,9 +112,9 @@ def on_demand(get=requests.get):
         out.append(live_text(now["date"], now["ignite"], p["rule"]))
     rec = (p.get("ignite") or {}).get("recent") or []
     if rec:
-        lines = ["🔥 <b>새로 뜬 테마 — 최근</b>"]
+        lines = ["🔥 <b>테마 신호 — 최근</b>"]
         for d in rec[:5]:
-            lines.append(f"<b>{d['day'][5:]}</b> " + " · ".join(f"{i['name']} {i['mult']:.1f}배" for i in d["items"][:6]) + (f" 외 {len(d['items']) - 6}" if len(d["items"]) > 6 else ""))
+            lines.append(f"<b>{d['day'][5:]}</b> " + " · ".join(f"{i['name']} {i['mult']:.1f}배({'첫' if (i.get('nth') or 1) == 1 else str(i['nth']) + '번째'})" for i in d["items"][:6]) + (f" 외 {len(d['items']) - 6}" if len(d["items"]) > 6 else ""))
         out.append("\n".join(lines))
     if not out:
         w = p.get("wide") or {}
@@ -123,10 +134,11 @@ def check(send, get=requests.get, state=None, now=None):
     st = state if state is not None else _load()
     if st.get("day") != today:
         st.clear()
-        st.update(day=today, sent={}, summary=False)
+        st.update(day=today, sent={}, more={}, summary=False)
     if summ and st.get("summary"):
         return 0
-    if live and len(st["sent"]) >= DAY_CAP:
+    st.setdefault("more", {})
+    if live and len(st["sent"]) >= DAY_CAP and len(st["more"]) >= MORE_CAP:
         return 0
     p = fetch(get)
     n = 0
@@ -134,18 +146,22 @@ def check(send, get=requests.get, state=None, now=None):
         nw = p.get("now") or {}
         if nw.get("date") != today:                    # 휴장일이거나 시세가 아직 어제 것
             return 0
-        new = [i for i in nw.get("ignite") or [] if i["id"] not in st["sent"]][:DAY_CAP - len(st["sent"])]
-        if new:
-            send(live_text(today, new, p["rule"]))
+        sig = [i for i in nw.get("ignite") or [] if i["id"] not in st["sent"] and i["id"] not in st["more"]]
+        new = [i for i in sig if (i.get("nth") or 1) == 1][:max(0, DAY_CAP - len(st["sent"]))]
+        more = [i for i in sig if (i.get("nth") or 1) > 1][:max(0, MORE_CAP - len(st["more"]))]
+        if new or more:
+            send(live_text(today, new + more, p["rule"]))
             for i in new:
                 st["sent"][i["id"]] = i["name"]
+            for i in more:
+                st["more"][i["id"]] = i["name"]
             n = 1
     else:
         w = p.get("wide") or {}
         if w.get("last") == today and p.get("days") and p["days"][-1] == today:
             items = next((d["items"] for d in (p.get("ignite") or {}).get("recent") or [] if d["day"] == today), [])
             ok = {i["id"] for i in items} | {x for i in items for x in i.get("also") or []}
-            dropped = [name for tid, name in st["sent"].items() if tid not in ok and name not in ok]
+            dropped = [name for tid, name in {**st["sent"], **st["more"]}.items() if tid not in ok and name not in ok]
             if items or dropped:
                 send(summary_text(today, items, dropped, p["rule"]))
                 n = 1
