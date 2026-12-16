@@ -140,3 +140,18 @@ def test_nth_tags_and_followups_have_own_cap():
     st3 = {"day": DAY, "sent": {"a": "A"}, "more": {"p": "P", "q": "Q"}, "summary": False}
     assert m.check(sent.append, _get(resp(recent=[(DAY, [f("a", 1), f("p", 2)])])), st3, _at(20, 30)) == 1
     assert "첫 신호 1개 · 이어지는 신호 1개" in sent[-1] and "빠짐: Q" in sent[-1]
+
+
+def test_basket_updates_ride_on_summary():
+    """v3.22 바구니 자동 갱신(스캐너 v5.457 basket_updates) — 그날 것만, 신호가 없어도 정리 메시지에 실려 간다."""
+    ups = [{"date": DAY, "id": "tb2_localpay", "name": "지역화폐·결제", "added": [{"ticker": "999990.KQ", "name": "새결제", "theme": "전자결제(전자화폐)"}]},
+           {"date": DAY, "id": "tb2_battery", "name": "2차전지", "added": [], "skipped": "자리 없음(상한 60개)", "wanted": [{"ticker": "1.KQ", "name": "못넣은"}]},
+           {"date": "2026-12-15", "id": "tb2_food", "name": "음식료", "added": [{"ticker": "888880.KQ", "name": "어제것", "theme": "음식료"}]}]
+    sent, st = [], {}
+    assert m.check(sent.append, _get({**resp(), "basket_updates": ups}), st, _at(20, 25)) == 1 and st["summary"]
+    t = sent[0]
+    assert "🆕 <b>지역화폐·결제</b> 바구니에 추가" in t and "새결제</a> <i>(전자결제(전자화폐))</i>" in t and "999990" in t
+    assert "⚠️ <b>2차전지</b> 바구니에 못 넣음 — 자리 없음(상한 60개): 못넣은" in t and "어제것" not in t
+    sent2, st2 = [], {}
+    assert m.check(sent2.append, _get({**resp(), "basket_updates": ups[2:]}), st2, _at(20, 25)) == 0 and not sent2   # 오늘 갱신이 없으면 조용히
+    assert m.update_lines(None) == [] and len(m.summary_text(DAY, [it("a", "A")], [], RULE).split("\n")) == 4

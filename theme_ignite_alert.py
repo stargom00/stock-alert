@@ -82,7 +82,19 @@ def live_text(day, items, rule):
     return "\n".join(out + [tail(rule)])
 
 
-def summary_text(day, items, dropped, rule):
+def update_lines(ups):
+    """v3.22 내 바구니에 자동으로 넣은 종목(스캐너 v5.457 basket_updates) — 그날 것만."""
+    out = []
+    for u in ups or []:
+        if u.get("added"):
+            out.append(f"🆕 <b>{u['name']}</b> 바구니에 추가: " + " · ".join(
+                f"<a href=\"{stock_url(m['ticker'])}\">{m['name']}</a> <i>({m['theme']})</i>" for m in u["added"]))
+        elif u.get("skipped"):
+            out.append(f"⚠️ <b>{u['name']}</b> 바구니에 못 넣음 — {u['skipped']}: {', '.join(m['name'] for m in u.get('wanted') or [])}")
+    return out
+
+
+def summary_text(day, items, dropped, rule, ups=None):
     n1 = sum(1 for i in items if (i.get("nth") or 1) == 1)
     out = [f"🔥 <b>테마 신호 — 종가 확정</b> · {day[5:]} · 첫 신호 {n1}개 · 이어지는 신호 {len(items) - n1}개"]
     for i in items[:SUM_CAP]:
@@ -91,7 +103,7 @@ def summary_text(day, items, dropped, rule):
         out.append(f"<i>외 {len(items) - SUM_CAP}개 — 스캐너 💸 테마 돈</i>")
     if dropped:
         out.append(f"✖️ 장중에 떴다가 종가엔 빠짐: {', '.join(dropped)}")
-    return "\n".join(out + [tail(rule)])
+    return "\n".join(out + update_lines(ups) + [tail(rule)])
 
 
 def fetch(get=requests.get):
@@ -162,8 +174,9 @@ def check(send, get=requests.get, state=None, now=None):
             items = next((d["items"] for d in (p.get("ignite") or {}).get("recent") or [] if d["day"] == today), [])
             ok = {i["id"] for i in items} | {x for i in items for x in i.get("also") or []}
             dropped = [name for tid, name in {**st["sent"], **st["more"]}.items() if tid not in ok and name not in ok]
-            if items or dropped:
-                send(summary_text(today, items, dropped, p["rule"]))
+            ups = [u for u in p.get("basket_updates") or [] if u.get("date") == today]
+            if items or dropped or ups:
+                send(summary_text(today, items, dropped, p["rule"], ups))
                 n = 1
             else:
                 print(f"[새테마] {today} 종가 확정 — 새로 뜬 테마 0개(보내지 않음)", flush=True)
