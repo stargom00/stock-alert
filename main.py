@@ -3133,22 +3133,24 @@ import signal_tracker  # v2.37 코인 선물 RSI 신호 (자체 판정·Webhook�
 signal_tracker.register(schedule, send_telegram)
 import trendlines  # v2.56 빗각(추세선) 추적 — 장중 접근(선 ±3%) 하루 1회 · 장 마감 뒤 종가 점검(KR 20:20 KST · US 16:30 ET)
 trendlines.register(schedule, get_stock_data, send_telegram, SCANNER_URL, _SCANNER_HEADERS, alerts=False)   # v2.90 선 목록 = 스캐너 추적 장부
+import evening_digest   # v3.23 저녁 알림 5개(테마·돈 들어온 종목·120일선·거래대금·주도 섹터)를 한 메시지로
+evening_digest.register(schedule, send_telegram)
 import theme_ignite
 theme_ignite.register(schedule, send_telegram, SCANNER_URL, _SCANNER_HEADERS)   # v2.92 테마 점화(스캐너 v5.393 테마 바구니)
 import turnover_alert
-turnover_alert.register(schedule, send_telegram, SCANNER_URL, _SCANNER_HEADERS)   # v2.97 거래대금 상위 10(스캐너 v5.403)
+turnover_alert.register(schedule, evening_digest.wrap(send_telegram, "turnover", evening_digest.short_turnover), SCANNER_URL, _SCANNER_HEADERS)   # v2.97 거래대금 상위 10(스캐너 v5.403)
 import leaders_alert
-leaders_alert.register(schedule, send_telegram, SCANNER_URL, _SCANNER_HEADERS)   # v2.98 주도 섹터 · 매일 루틴(스캐너 v5.406)
+leaders_alert.register(schedule, evening_digest.wrap(send_telegram, "leaders", evening_digest.short_leaders), SCANNER_URL, _SCANNER_HEADERS)   # v2.98 주도 섹터 · 매일 루틴(스캐너 v5.406)
 import sector_flow_alert
 sector_flow_alert.register(schedule, send_telegram, SCANNER_URL, _SCANNER_HEADERS)   # v3.06 섹터 수급 아침 08:00(스캐너 v5.413)
 import quiet_burst_alert
-quiet_burst_alert.register(schedule, send_telegram, SCANNER_URL, _SCANNER_HEADERS)   # v3.07 조용하던 종목 거래대금 폭발(스캐너 v5.415)
+quiet_burst_alert.register(schedule, evening_digest.wrap(send_telegram, "money"), SCANNER_URL, _SCANNER_HEADERS)   # v3.07 조용하던 종목 거래대금 폭발(스캐너 v5.415)
 import theme_ignite_alert
-theme_ignite_alert.register(schedule, send_telegram, SCANNER_URL, _SCANNER_HEADERS)   # v3.14 새로 뜬 테마(스캐너 v5.451)
+theme_ignite_alert.register(schedule, evening_digest.wrap(send_telegram, "theme"), SCANNER_URL, _SCANNER_HEADERS)   # v3.14 새로 뜬 테마(스캐너 v5.451)
 import close_auction_alert
 close_auction_alert.register(schedule, send_telegram, SCANNER_URL, _SCANNER_HEADERS)   # v3.13 장 마감 동시호가(스캐너 v5.448)
 import ma120_break_alert
-ma120_break_alert.register(schedule, send_telegram, SCANNER_URL, _SCANNER_HEADERS)   # v3.08 120일선 돌파 장대양봉(스캐너 v5.416)
+ma120_break_alert.register(schedule, evening_digest.wrap(send_telegram, "ma120"), SCANNER_URL, _SCANNER_HEADERS)   # v3.08 120일선 돌파 장대양봉(스캐너 v5.416)
 import watch_notes
 watch_notes.configure(SCANNER_URL, _SCANNER_HEADERS)   # v3.02 스캐너 관찰 목록 하나로(종목 페이지 + 관찰과 같은 목록)
 watch_notes.register(schedule, get_stock_data, send_telegram)   # v3.00 관찰 종목 매일 07:00 KST

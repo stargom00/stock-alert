@@ -72,7 +72,23 @@ def nth_tag(i):
 def item_lines(i):
     also = f" <i>(같이: {', '.join(i['also'][:3])}{' 외 ' + str(len(i['also']) - 3) if len(i['also']) > 3 else ''})</i>" if i.get("also") else ""
     top = " · ".join(f"<a href=\"{stock_url(t['ticker'])}\">{t['name']}</a>{'' if t.get('chg') is None else f' {t['chg']:+.1f}%'}" for t in i.get("top") or [])
-    return [f"{nth_tag(i)} — <b>{i['name']}</b> {i['mult']:.1f}배 · {eok(i['value_eok'])} · 가운데 {i['chg_med']:+.1f}%{also}"] + ([f"   {top}"] if top else [])
+    return [f"{nth_tag(i)} — <b>{i['name']}</b> {i['mult']:.1f}배 · {eok(i['value_eok'])} · 가운데 {i['chg_med']:+.1f}%{also}"] + money_line(i) + ([f"   {top}"] if top else [])
+
+
+def money_line(i):
+    """v3.23 들어온 돈(스캐너 v5.458) — 첫 신호: 평소보다 더 들어온 돈 · 1위 종목 비중. 이어지는 신호: 첫날 대비 유지 · 누적 · 대장 바뀜."""
+    if i.get("excess_eok") is None:
+        return []
+    parts = [f"들어온 돈 +{eok(i['excess_eok'])}"]
+    if i.get("top1_pct") is not None:
+        parts.append(f"1위 종목 {i['top1_pct']}%")
+    if i.get("keep_pct") is not None:
+        parts.append(f"첫날의 {i['keep_pct']}%")
+    if i.get("cum_excess_eok") is not None:
+        parts.append(f"누적 +{eok(i['cum_excess_eok'])}")
+    if i.get("leader_changed"):
+        parts.append(f"대장 바뀜({i.get('first_leader')} →)")
+    return ["   💵 " + " · ".join(parts)]
 
 
 def live_text(day, items, rule):

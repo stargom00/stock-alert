@@ -115,7 +115,7 @@ def test_state_resets_next_day_and_on_demand():
 
 def test_registered_in_main():
     src = open("main.py", encoding="utf-8").read()
-    assert src.count("theme_ignite_alert.register(schedule, send_telegram, SCANNER_URL, _SCANNER_HEADERS)") == 1
+    assert src.count('theme_ignite_alert.register(schedule, evening_digest.wrap(send_telegram, "theme"), SCANNER_URL, _SCANNER_HEADERS)') == 1
     assert src.count("theme_ignite_alert.on_demand()") == 1 and "<code>새테마</code>" in src
     assert not set(m.ALIASES) & {"테마", "테마점화", "테마 점화", "바구니"}                                           # 기존 테마 바구니 명령과 안 겹친다
 
@@ -155,3 +155,13 @@ def test_basket_updates_ride_on_summary():
     sent2, st2 = [], {}
     assert m.check(sent2.append, _get({**resp(), "basket_updates": ups[2:]}), st2, _at(20, 25)) == 0 and not sent2   # 오늘 갱신이 없으면 조용히
     assert m.update_lines(None) == [] and len(m.summary_text(DAY, [it("a", "A")], [], RULE).split("\n")) == 4
+
+
+def test_money_line():
+    """v3.23 들어온 돈(스캐너 v5.458 money 필드)."""
+    first = {**LOCAL, "excess_eok": 286.1, "top1_pct": 38, "keep_pct": None, "cum_excess_eok": None, "leader_changed": None}
+    assert m.money_line(first) == ["   💵 들어온 돈 +286억 · 1위 종목 38%"]
+    more = {**LOCAL, "nth": 2, "since": "2026-12-03", "excess_eok": 12000.0, "top1_pct": 50, "first_eok": 316.5, "keep_pct": 60, "cum_excess_eok": 1350.0,
+            "first_leader": "쿠콘", "leader_changed": True}
+    assert m.money_line(more) == ["   💵 들어온 돈 +1.2조 · 1위 종목 50% · 첫날의 60% · 누적 +1,350억 · 대장 바뀜(쿠콘 →)"]
+    assert m.money_line(LOCAL) == [] and len(m.item_lines(first)) == 3 and "💵" in m.item_lines(first)[1]

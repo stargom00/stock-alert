@@ -59,19 +59,59 @@ def _line(x):
 
 TAIL = "<i>평소 = 직전 20거래일 평균(종가×거래량 근사) · 표시·알림 전용 · 측정 전</i>"
 
+# v3.23 초반(평소 7배 · 80억) — 스캐너 v5.458 early. 사용자 2026-12-16 "이때 평소보다 돈이 몇배 들어온날, 이날 알림을 받아야돼" · 하루 5건 "괜찮아"
+EARLY_DAY_CAP = 5        # 장중 초반 알림 하루 최대(종목 수) — 넘는 건 저녁 정리에만
+EARLY_SUM_CAP = 8        # 저녁 정리에 보이는 초반 종목 수
+
+
+def _nth(x):
+    n = x.get("nth") or 1
+    return "첫날" if n == 1 else f"{n}번째"
+
+
+def early_line(x):
+    th = f" · 🌡 {' · '.join(x['themes'])}" if x.get("themes") else ""
+    chg = x.get("chg_pct")
+    return (f"• <a href=\"{stock_url(x['ticker'])}\">{x['name']}</a> <b>{x['value_eok']:,}억</b> (평소 {x['avg20_eok']:,.0f}억 · {x['ratio']:.1f}배)"
+            f"{'' if chg is None else f' · {chg:+.1f}%'} · {_nth(x)}{th}")
+
+
+def early_pick(rows, sent, cap=EARLY_DAY_CAP):
+    """아직 안 보낸 초반 종목 가운데 남은 자리만큼 — 예열(같은 테마에서 같이 들어옴) → 내 바구니·관찰 → 배수 큰 순."""
+    new = [x for x in rows if x["code"] not in sent]
+    new.sort(key=lambda x: (not x.get("themes"), not x.get("mine"), -(x.get("ratio") or 0)))
+    return new[:max(0, cap - len(sent))]
+
+
+EARLY_TAIL = "<i>초반 = 평소(20일 평균) 100억 이하 종목에 그날 평소의 7배 · 80억 이상 · 🌡 = 같은 테마에서 같이 들어온 종목이 있음 · 임시로 정한 값 · 측정 전</i>"
+
+
+def early_text(rows):
+    return "\n".join(["💰 <b>초반 — 평소보다 돈이 크게 들어온 종목</b>"] + [early_line(x) for x in rows] + [EARLY_TAIL])
+
+
+def warm_line(p):
+    w = p.get("warm") or []
+    return [f"🌡 예열 테마: " + " · ".join(f"{x['name']}({x['n']})" for x in w[:4])] if w else []
+
 
 def intraday_text(rows):
     return "\n".join(["💥 <b>조용하던 종목 거래대금 1000억↑</b>"] + [_line(x) for x in rows] + [TAIL])
 
 
 def summary_text(p):
-    rows = p.get("today") or []
-    if not rows:
+    rows, early = p.get("today") or [], p.get("early_today") or []
+    if not rows and not early:
         return f"💥 {p.get('day', '')[5:]} 조용하던 종목 거래대금 1000억↑ — 없음"
-    out = [f"💥 <b>오늘 조용하던 종목 거래대금 1000억↑</b> · {p['day'][5:]} · {len(rows)}종목"]
+    out = [f"💰 <b>돈 들어온 종목</b> · {p['day'][5:]} · 폭발 {len(rows)} · 초반 {len(early)}"]
     for x in rows:
-        out.append(_line(x) + f" · 처음 {str(x.get('first_seen', ''))[11:16]}")
-    return "\n".join(out + [TAIL])
+        th = f" · 🌡 {' · '.join(x['themes'])}" if x.get("themes") else ""
+        out.append("💥 " + _line(x)[2:] + f" · 처음 {str(x.get('first_seen', ''))[11:16]}{th}")
+    for x in early[:EARLY_SUM_CAP]:
+        out.append(early_line(x))
+    if len(early) > EARLY_SUM_CAP:
+        out.append(f"<i>초반 외 {len(early) - EARLY_SUM_CAP}종목</i>")
+    return "\n".join(out + warm_line(p) + [EARLY_TAIL])
 
 
 def fetch(get=requests.get):
@@ -112,8 +152,16 @@ def check(send, get=requests.get, state=None, now=None):
         send(intraday_text(new))
         sent_codes |= {x["code"] for x in new}
         n += 1
+    early_sent = set(st.get("early_sent", {}).get(today, []))
+    if intraday and k.hour < 16:                      # 초반 알림은 정규장 시간에만(애프터마켓의 얇은 체결로 배수가 넘는 건 저녁 정리에)
+        pick = early_pick([x for x in p.get("early") or [] if x["code"] not in sent_codes], early_sent)
+        if pick:
+            send(early_text(pick))
+            early_sent |= {x["code"] for x in pick}
+            n += 1
+    st["early_sent"] = {today: sorted(early_sent)}
     if evening:
-        if p.get("today"):
+        if p.get("today") or p.get("early_today"):
             send(summary_text(p))
             n += 1
         else:
