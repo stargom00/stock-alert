@@ -1,0 +1,65 @@
+"""v3.18 한 종목 수급 — `수급 종목명`(또는 6자리 코드). 스캐너 v5.454 GET /api/stock-flow.
+사용자 2026-12-16 "내가 어떤 종목의 수급을 알고싶으면 알려주는것도 가능해?" → "응 그거해줘. 봇에 수급 종목명(이나 티커)"
+최근 10거래일 외국인·기관·개인 순매수(주) + 5·20일 합(억) + 외국인 보유율. 계산은 전부 스캐너 — 여기는 받아서 보내기만. 표시 전용.
+"""
+from __future__ import annotations
+
+import requests
+
+from autolink import stock_url
+
+PREFIXES = ("수급 ", "종목수급 ")
+_cfg = {"url": None, "headers": None}
+
+
+def configure(scanner_url, scanner_headers=None):
+    _cfg["url"], _cfg["headers"] = scanner_url, scanner_headers
+
+
+def query(text: str) -> "str | None":
+    """'수급 에스엘' → '에스엘'. 종목이 안 붙은 '수급'(섹터 수급)은 None."""
+    for p in PREFIXES:
+        if text.startswith(p) and text[len(p):].strip():
+            return text[len(p):].strip()
+    return None
+
+
+def eok(x):
+    if x is None:
+        return "—"
+    sign = "+" if x > 0 else "−" if x < 0 else ""
+    a = abs(x)
+    return f"{sign}{a / 1e4:.1f}조" if a >= 1e4 else f"{sign}{a:,.0f}억"
+
+
+def qty(n):
+    """주 → 만 주 한 자리(+18.1 / −0.5). 표의 칸 너비가 맞도록 숫자·부호만 쓴다(단위는 머리말에)."""
+    return f"{n / 1e4:+.1f}".replace("-", "−")
+
+
+def text(p):
+    out = [f"💸 <b><a href=\"{stock_url(p['ticker'])}\">{p['name']}</a></b> {p['ticker'].split('.')[0]} 수급 · {p['to'][5:]}까지"]
+    for w in ("5", "20"):
+        s = p["sums"][w]
+        out.append(f"<b>{s['n']}일 합</b> 외 {eok(s['foreign'])} · 기 {eok(s['organ'])} · 개 {eok(s['individual'])}")
+    h = p.get("foreign_hold")
+    if h:
+        out.append(f"외국인 보유율 {h['first']:g}% → {h['last']:g}% ({p['days']}거래일)")
+    rows = ["날짜      종가  외국인   기관   개인 (만 주)"]
+    for r in reversed(p["rows"]):
+        rows.append(f"{r['date'][5:]} {r['close']:>8,.0f} {qty(r['foreign']):>7} {qty(r['organ']):>6} {qty(r['individual']):>6}")
+    out.append("<pre>" + "\n".join(rows) + "</pre>")
+    tail = "<i>표는 만 주 · 합계는 수량×그날 종가(근사) · 오늘 값은 장 마감 뒤에 생겨 · 기관 세부(연기금·투신)는 없어 · 표시 전용"
+    if p.get("candidates"):
+        tail += f" · 비슷한 이름: {', '.join(p['candidates'][:3])}"
+    return "\n".join(out + [tail + "</i>"])
+
+
+def on_demand(q, get=requests.get):
+    try:
+        p = get(f"{_cfg['url']}/api/stock-flow", params={"q": q}, timeout=60, headers=_cfg["headers"]).json()
+    except Exception as e:
+        return f"💸 수급 조회 실패: {e}"
+    if not p.get("ok"):
+        return f"💸 {p.get('error') or '응답 오류'}"
+    return text(p)

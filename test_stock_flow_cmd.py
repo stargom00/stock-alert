@@ -1,0 +1,53 @@
+"""v3.18 `수급 종목명` — 스캐너 v5.454 /api/stock-flow 실제 응답(에스엘 005850, 12-15까지)."""
+import json
+import os
+
+import stock_flow_cmd as m
+
+ROOT = os.path.dirname(os.path.abspath(__file__))
+FX = json.load(open(os.path.join(ROOT, "test_fixtures", "stock_flow_sl_20261215.json"), encoding="utf-8"))
+m.configure("http://x")
+
+
+class R:
+    def __init__(self, j): self.j = j
+    def json(self): return self.j
+
+
+def test_query():
+    assert m.query("수급 에스엘") == "에스엘" and m.query("수급  005850 ") == "005850" and m.query("종목수급 SK하이닉스") == "SK하이닉스"
+    assert m.query("수급") is None and m.query("수급 ") is None and m.query("섹터 수급") is None and m.query("수급에스엘") is None
+
+
+def test_text_real():
+    t = m.text(FX)
+    assert t.startswith('💸 <b><a href="') and "symbol=KRX:005850" in t and "에스엘</a></b> 005850 수급 · 12-15까지" in t
+    assert "<b>5일 합</b> 외 −337억 · 기 +291억 · 개 +45억" in t and "<b>20일 합</b> 외 −325억 · 기 +268억 · 개 +54억" in t
+    assert "외국인 보유율" in t and "→ 14.39% (20거래일)" in t
+    pre = t[t.index("<pre>") + 5:t.index("</pre>")].split("\n")
+    assert len(pre) == 11 and pre[1].startswith("12-15") and "49,600" in pre[1] and pre[1].split() == ["12-15", "49,600", "−18.1", "+18.1", "−0.5"] and "(만 주)" in pre[0]
+    assert pre[-1].startswith("12-02")                                   # 최근 날이 위
+    assert "비슷한 이름: 에스엘에스바이오" in t and "오늘 값은 장 마감 뒤" in t
+    assert "비슷한 이름" not in m.text({**FX, "candidates": []})
+
+
+def test_qty_eok():
+    assert [m.qty(x) for x in (180519, -180557, -4503, 0, 99999, 1234567)] == ["+18.1", "−18.1", "−0.5", "+0.0", "+10.0", "+123.5"]
+    assert [m.eok(x) for x in (291.3, -337.3, None, 12345.0)] == ["+291억", "−337억", "—", "+1.2조"]
+
+
+def test_on_demand_errors_and_params():
+    seen = {}
+    def get(url, **kw):
+        seen.update(url=url, **kw)
+        return R(FX)
+    assert "에스엘" in m.on_demand("에스엘", get) and seen["url"] == "http://x/api/stock-flow" and seen["params"] == {"q": "에스엘"}
+    assert m.on_demand("zz", lambda *a, **k: R({"ok": False, "error": "zz: 종목을 찾지 못했어"})) == "💸 zz: 종목을 찾지 못했어"
+    def boom(*a, **k): raise RuntimeError("timeout")
+    assert "조회 실패: timeout" in m.on_demand("x", boom)
+
+
+def test_routed_before_sector_flow():
+    src = open(os.path.join(ROOT, "main.py"), encoding="utf-8").read()
+    a, b = src.index('if text.startswith(("수급 ", "종목수급 ")):'), src.index('if text in ("수급", "섹터수급", "섹터 수급"):')
+    assert a < b and src.count("stock_flow_cmd.on_demand(q)") == 1 and "<code>수급 종목명</code>" in src

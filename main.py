@@ -694,6 +694,7 @@ MENU_MESSAGE = (
     "<code>테마</code> 테마 바구니 점화 현황\n"
     "<code>거래대금</code> 거래대금 상위 10 · 순위 변화\n"
     "<code>주도</code> 주도 섹터 · 매일 루틴(시장→섹터→대장)\n"
+    "<code>수급 종목명</code> 그 종목의 외국인·기관·개인 순매수 10일 + 5·20일 합 (코드도 됨)\n"
     "<code>수급</code> 섹터 수급(외국인+기관 순매수 5·20일) · 평일 아침 07:00 자동\n"
     "<code>새테마</code> 조용하던 테마에 돈이 처음 몰린 날 · 장중 잠정 알림 + 20:20 이후 확정 정리\n"
     "<code>동시호가</code> 장 마감 동시호가가 평소보다 터진 종목 · 평일 15:32 이후 자동\n"
@@ -813,6 +814,13 @@ def handle_message(text, chat_id):
         import quiet_burst_alert
         send_telegram(quiet_burst_alert.on_demand(), chat_id)
         return
+    if text.startswith(("수급 ", "종목수급 ")):   # v3.18 한 종목 수급(스캐너 v5.454) — 종목이 안 붙은 "수급"은 아래 섹터 수급
+        import stock_flow_cmd
+        q = stock_flow_cmd.query(text)
+        if q:
+            stock_flow_cmd.configure(SCANNER_URL, _SCANNER_HEADERS)
+            send_telegram(stock_flow_cmd.on_demand(q), chat_id)
+            return
     if text in ("수급", "섹터수급", "섹터 수급"):   # v3.06 섹터 수급(스캐너 v5.413)
         import sector_flow_alert
         send_telegram(sector_flow_alert.on_demand(), chat_id)
