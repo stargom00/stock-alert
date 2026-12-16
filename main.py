@@ -553,7 +553,33 @@ def watch_notes_aliases():
     return watch_notes.LIST_ALIASES
 
 
+import threading as _threading
+_SEND_HOOK = _threading.local()      # v3.25 (스레드별 — 명령 답장 스레드가 묶음에 섞이지 않게) 묶음 알림 — _bundled()가 잠깐 걸어 두면, 그동안 나가는 메시지가 텔레그램 대신 묶음으로 들어간다
+
+
 def send_telegram(message, chat_id=None):
+    hook = getattr(_SEND_HOOK, "fn", None)
+    if hook is not None and chat_id is None:
+        return hook(message)
+    return _send_telegram_raw(message, chat_id)
+
+
+def _bundled(fn, digest, key, shorten=None):
+    """예약 함수 fn을 감싼다 — fn이 도는 동안 보내는 메시지를 digest(아침·마감 전·저녁 묶음)의 key 칸으로 모은다.
+    묶음 창 밖이거나 이미 묶음을 보낸 뒤면 예전처럼 바로 나간다(evening_digest.Digest.wrap)."""
+    import evening_digest
+    w = digest.wrap(_send_telegram_raw, key, shorten or evening_digest.strip_tail)
+
+    def run(*a, **kw):
+        _SEND_HOOK.fn = w
+        try:
+            return fn(*a, **kw)
+        finally:
+            _SEND_HOOK.fn = None
+    return run
+
+
+def _send_telegram_raw(message, chat_id=None):
     if not TELEGRAM_TOKEN:
         return
     cid = chat_id or TELEGRAM_CHAT_ID
@@ -665,9 +691,9 @@ HELP_MESSAGE = (
     "• 📐 빗각 자동 알림 꺼짐(v3.09) — <code>빗각</code>으로 현황만\n"
     "• 📈 120·240일선 상향 돌파(장중 시도 · 종가 확정) — <code>이평</code> 현황 · <code>이평추가 티커</code> · <code>이평삭제 티커</code> (v2.58)\n"
     "• 📊 일봉 RSI 30 아래·70 위 진입(장중 잠정 · 20:20 종가 점검) — <code>RSI</code> 현황 · <code>RSI추가 티커</code> · <code>RSI삭제 티커</code> (v3.04)\n"
-    "• 📈 국내 전체 120·240일선 돌파 — 14:00 장중(잠정) · 20:20 마감 (v2.59) · 지금 받기 <code>이평전체</code> / <code>이평장중</code> (v2.64)\n"
+    "• 📈 국내 전체 120·240일선 돌파 — 14:46 장중(잠정) · 20:20 마감 (v2.59) · 지금 받기 <code>이평전체</code> / <code>이평장중</code> (v2.64)\n"
     "• 📚 매일 훈련 알림(오늘 할 일 + 훈련 홈) — <code>훈련</code> · <code>훈련시간 09:30</code> · <code>훈련시간 10:00 한국</code> · <code>훈련끄기</code> (v2.60)\n"
-    "• 아침 9시 시세 요약\n"
+    "• 🌅 아침 준비 07:06 한 통(매크로·섹터 수급·관찰 종목·일정·시세) · 🌆 마감 전 14:51 · 📋 장 마감 정리 20:42~21:00 (v3.25)\n"
     "※ 알림 종목 변경은 Railway의 Variables에서\n"
     "  (ALERTS, MORNING_TICKERS)\n\n"
     "❓ 이 메시지 다시 보기: <code>알려줘</code> · 짧은 명령어 표: <code>메뉴</code>"
@@ -809,6 +835,9 @@ def handle_message(text, chat_id):
     if text in ("120돌파", "120일선", "120일선돌파"):   # v3.08 120일선 돌파 장대양봉(스캐너 v5.416)
         import ma120_break_alert
         send_telegram(ma120_break_alert.on_demand(), chat_id)
+        return
+    if text in fib_pullback_alert.ALIASES:   # v3.25 눌림 추적(스캐너 v5.460)
+        send_telegram(fib_pullback_alert.on_demand(), chat_id)
         return
     if text in ("대금폭발", "조용한대금", "거래대금폭발"):   # v3.07 조용하던 종목 거래대금 폭발(스캐너 v5.415)
         import quiet_burst_alert
@@ -3070,9 +3099,12 @@ def macro_report(retry=True):
     print(f"[매크로] 발송 (성공 {sum(q is not None for _, q in rows)}/{len(rows)}, 휴장={holiday})")
 
 
+MORNING_AT = "07:00"     # v3.25 사용자 2026-12-16 "7시로해줘" — 아침에 흩어져 오던 것들을 이 시각에 모아 07:06에 한 통
+
+
 def register_macro_schedule(sched):
-    """08:45 KST 매일(주말 포함). 서버 TZ와 무관하게 Asia/Seoul 기준."""
-    return sched.every().day.at(MACRO_TIME, "Asia/Seoul").do(macro_report)
+    """07:00 KST 매일(주말 포함). 서버 TZ와 무관하게 Asia/Seoul 기준. v3.25부터 환경변수 MACRO_TIME은 쓰지 않는다(아침 준비 묶음 시각에 고정)."""
+    return sched.every().day.at(MORNING_AT, "Asia/Seoul").do(_bundled(macro_report, evening_digest.MORNING, "macro"))   # v3.25 MACRO_TIME(08:45) → 07:00 아침 준비 묶음
 
 
 # 시작 알림
@@ -3097,6 +3129,8 @@ send_telegram(
 )
 
 # 스케줄
+import evening_digest   # v3.23 저녁 묶음 · v3.25 아침(07:06) · 마감 전(14:51) · 저녁(20:42~21:00) 세 묶음
+evening_digest.register(schedule, _send_telegram_raw)
 schedule.every(30).seconds.do(check_alerts)
 schedule.every(1).minutes.do(check_pivot_breakout)   # 대기종목 피벗 돌파 감시
 schedule.every(2).minutes.do(check_positions)        # 진입 포지션 R 마일스톤/손절 감시 (v2.1)
@@ -3114,18 +3148,18 @@ schedule.every(2).minutes.do(check_ma_near)                            # 관찰 
 schedule.every(2).minutes.do(check_pullback_support)                   # 눌림 지지 진입 (v2.14, 장중)
 schedule.every(2).minutes.do(check_quiet_surge)                        # v2.55 조용하던 종목 거래량 폭발 (KR·US 장중·마감 슬롯)
 schedule.every(2).minutes.do(check_held_floors)                        # v2.54 보유 종목 기준선 접근·도달 (장중)
-schedule.every().day.at("08:52", "Asia/Seoul").do(held_floor_digest)   # v2.54 보유 종목 바닥선 감시 요약
+schedule.every().day.at("07:02", "Asia/Seoul").do(_bundled(held_floor_digest, evening_digest.MORNING, "mine"))   # v2.54 보유 종목 바닥선 감시 요약
 schedule.every(2).minutes.do(check_my_tracker)                         # 내 추적 트리거 도달 (v2.27, check_ma_near에서 분리)
 schedule.every().sunday.at("09:00", "Asia/Seoul").do(weekly_report)  # 주간 리포트 (v2.2)
 schedule.every(5).minutes.do(check_surge)
-schedule.every().day.at("09:00", "Asia/Seoul").do(morning_summary)
-schedule.every().day.at("08:50", "Asia/Seoul").do(watch_digest)      # v2.8 아침 관찰 다이제스트
-schedule.every().day.at("08:45", "Asia/Seoul").do(check_recheck_events)  # v2.50 달력 재확인 종목(스캐너 /api/user-events/due)
+schedule.every().day.at("07:02", "Asia/Seoul").do(_bundled(morning_summary, evening_digest.MORNING, "prices"))   # v3.25 09:00 → 07:02 아침 준비 묶음
+schedule.every().day.at("07:01", "Asia/Seoul").do(_bundled(watch_digest, evening_digest.MORNING, "mine"))      # v2.8 아침 관찰 다이제스트
+schedule.every().day.at("07:01", "Asia/Seoul").do(_bundled(check_recheck_events, evening_digest.MORNING, "mine"))  # v2.50 달력 재확인 종목(스캐너 /api/user-events/due)
 # v3.09 꺼짐(사용자 2026-12-08 "빗각알림은 꺼줘") — schedule.every().day.at("08:46", "Asia/Seoul").do(check_added_events)  # v2.53 빗각×기준선 수렴 자동 일정(스캐너 /api/user-events/added)
-schedule.every().day.at("16:00", "Asia/Seoul").do(scheduled_trading_value_report)  # 장 마감 후 거래대금 (KST)
+# v3.25 꺼짐(거래대금 상위 10이 장 마감 정리에 들어가 겹친다 — 명령 `거래대금`은 그대로) — schedule.every().day.at("16:00", "Asia/Seoul").do(scheduled_trading_value_report)
 schedule.every().day.at("09:10", "Asia/Seoul").do(check_opening_surge)  # v2.13 장 시작 10분 돈 유입 급증
 schedule.every(10).minutes.do(check_money_flow)  # v2.17 돈의 흐름 데일리 리포트 발송 감시
-schedule.every().day.at("14:48", "Asia/Seoul").do(check_jongga)  # v2.18 종가베팅 후보 발송
+schedule.every().day.at("14:48", "Asia/Seoul").do(_bundled(check_jongga, evening_digest.PRECLOSE, "jongga"))  # v2.18 종가베팅 후보 발송
 schedule.every().day.at("09:30", "Asia/Seoul").do(check_toss_sync)  # v2.20 토스 동기화 IP 실패 감시
 schedule.every().day.at("21:30", "Asia/Seoul").do(check_toss_sync)  # v2.20 (하루 2회)
 register_macro_schedule(schedule)  # v2.31 매크로 아침 요약 (MACRO_TIME KST, 주말 포함)
@@ -3133,35 +3167,35 @@ import signal_tracker  # v2.37 코인 선물 RSI 신호 (자체 판정·Webhook�
 signal_tracker.register(schedule, send_telegram)
 import trendlines  # v2.56 빗각(추세선) 추적 — 장중 접근(선 ±3%) 하루 1회 · 장 마감 뒤 종가 점검(KR 20:20 KST · US 16:30 ET)
 trendlines.register(schedule, get_stock_data, send_telegram, SCANNER_URL, _SCANNER_HEADERS, alerts=False)   # v2.90 선 목록 = 스캐너 추적 장부
-import evening_digest   # v3.23 저녁 알림 5개(테마·돈 들어온 종목·120일선·거래대금·주도 섹터)를 한 메시지로
-evening_digest.register(schedule, send_telegram)
 import theme_ignite
-theme_ignite.register(schedule, send_telegram, SCANNER_URL, _SCANNER_HEADERS)   # v2.92 테마 점화(스캐너 v5.393 테마 바구니)
+theme_ignite.register(schedule, send_telegram, SCANNER_URL, _SCANNER_HEADERS, alerts=False)   # v3.25 알림 꺼짐(새로 뜬 테마 v3.14가 내 바구니까지 본다 — 명령 `테마`는 그대로) · v2.92 테마 점화(스캐너 v5.393 테마 바구니)
 import turnover_alert
 turnover_alert.register(schedule, evening_digest.wrap(send_telegram, "turnover", evening_digest.short_turnover), SCANNER_URL, _SCANNER_HEADERS)   # v2.97 거래대금 상위 10(스캐너 v5.403)
 import leaders_alert
 leaders_alert.register(schedule, evening_digest.wrap(send_telegram, "leaders", evening_digest.short_leaders), SCANNER_URL, _SCANNER_HEADERS)   # v2.98 주도 섹터 · 매일 루틴(스캐너 v5.406)
 import sector_flow_alert
-sector_flow_alert.register(schedule, send_telegram, SCANNER_URL, _SCANNER_HEADERS)   # v3.06 섹터 수급 아침 08:00(스캐너 v5.413)
+sector_flow_alert.register(schedule, evening_digest.MORNING.wrap(send_telegram, "flow"), SCANNER_URL, _SCANNER_HEADERS)   # v3.06 섹터 수급 아침 08:00(스캐너 v5.413)
 import quiet_burst_alert
 quiet_burst_alert.register(schedule, evening_digest.wrap(send_telegram, "money"), SCANNER_URL, _SCANNER_HEADERS)   # v3.07 조용하던 종목 거래대금 폭발(스캐너 v5.415)
 import theme_ignite_alert
 theme_ignite_alert.register(schedule, evening_digest.wrap(send_telegram, "theme"), SCANNER_URL, _SCANNER_HEADERS)   # v3.14 새로 뜬 테마(스캐너 v5.451)
 import close_auction_alert
 close_auction_alert.register(schedule, send_telegram, SCANNER_URL, _SCANNER_HEADERS)   # v3.13 장 마감 동시호가(스캐너 v5.448)
+import fib_pullback_alert
+fib_pullback_alert.register(schedule, evening_digest.EVENING.wrap(send_telegram, "pullback"), SCANNER_URL, _SCANNER_HEADERS)   # v3.25 눌림 추적(스캐너 v5.460)
 import ma120_break_alert
 ma120_break_alert.register(schedule, evening_digest.wrap(send_telegram, "ma120"), SCANNER_URL, _SCANNER_HEADERS)   # v3.08 120일선 돌파 장대양봉(스캐너 v5.416)
 import watch_notes
 watch_notes.configure(SCANNER_URL, _SCANNER_HEADERS)   # v3.02 스캐너 관찰 목록 하나로(종목 페이지 + 관찰과 같은 목록)
-watch_notes.register(schedule, get_stock_data, send_telegram)   # v3.00 관찰 종목 매일 07:00 KST
+watch_notes.register(schedule, get_stock_data, evening_digest.MORNING.wrap(send_telegram, "watch"))   # v3.00 관찰 종목 매일 07:00 KST
 import buy_track
-buy_track.register(schedule, get_stock_data, send_telegram)   # v2.94 매수 종목 6개월 추적(매수가 대비 단계 알림)
+buy_track.register(schedule, get_stock_data, evening_digest.EVENING.wrap(send_telegram, "mine"))   # v2.94 매수 종목 6개월 추적(매수가 대비 단계 알림)
 import review
 review.register(schedule, get_stock_data, send_telegram, SCANNER_URL, _SCANNER_HEADERS)   # v2.95 토요일 09:05 KST 주간 리뷰
 import ma_cross  # v2.58 120·240일선 상향 돌파 — 장중 시도(잠정) 하루 1회 · 종가 확정(KR 20:20 KST · US 16:30 ET)
-ma_cross.register(schedule, get_stock_data, send_telegram, SCANNER_URL, _SCANNER_HEADERS)  # v2.59 KR 전체 14:00·20:20 KST
+ma_cross.register(schedule, get_stock_data, evening_digest.PRECLOSE.wrap(evening_digest.EVENING.wrap(send_telegram, "macross"), "macross"), SCANNER_URL, _SCANNER_HEADERS)  # v2.59 KR 전체 · v3.25 14:46(마감 전 묶음)·20:20(장 마감 정리)
 import rsi_alert
-rsi_alert.register(schedule, get_stock_data, send_telegram)  # v3.04 일봉 RSI 30/70 진입(장중 잠정 · 20:20 종가)
+rsi_alert.register(schedule, get_stock_data, evening_digest.EVENING.wrap(send_telegram, "rsi"))  # v3.04 일봉 RSI 30/70 진입(장중 잠정 · 20:20 종가)
 import training  # v2.60 매일 훈련 알림 — 요일별 오늘 할 일 + 매매 훈련 홈 링크(기본 오클랜드 09:30)
 training.register(schedule, send_telegram)
 

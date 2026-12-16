@@ -152,8 +152,11 @@ def check(send, get=requests.get, state=None, now=None):
     return sent
 
 
-def register(sched, send, scanner_url, scanner_headers=None):
+def register(sched, send, scanner_url, scanner_headers=None, alerts=True):
+    """alerts=False(v3.25): 주소만 등록하고 자동 알림은 걸지 않는다 — 명령 `테마`만 쓴다(새로 뜬 테마 알림과 겹쳐서)."""
     _cfg["url"], _cfg["headers"] = scanner_url, scanner_headers
+    if not alerts:
+        return
 
     def run():
         try:

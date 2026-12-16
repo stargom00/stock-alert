@@ -77,7 +77,7 @@ def test_check_uses_due_endpoint_and_skips_when_empty():
 
 
 def test_scheduled_daily():
-    assert re.search(r'schedule\.every\(\)\.day\.at\("08:45", "Asia/Seoul"\)\.do\(check_recheck_events\)', SRC)
+    assert re.search(r'schedule\.every\(\)\.day\.at\("07:01", "Asia/Seoul"\)\.do\(_bundled\(check_recheck_events, evening_digest\.MORNING, "mine"\)\)', SRC)   # v3.25 아침 준비 묶음
 
 
 def test_added_message_format_and_empty():

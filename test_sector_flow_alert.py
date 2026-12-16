@@ -52,7 +52,7 @@ def test_check_window_and_once_per_board():
 def test_routed_in_main():
     src = open(os.path.join(ROOT, "main.py"), encoding="utf-8").read()
     assert 'if text in ("수급", "섹터수급", "섹터 수급"):' in src
-    assert src.count("sector_flow_alert.register(schedule, send_telegram, SCANNER_URL, _SCANNER_HEADERS)") == 1
+    assert src.count('sector_flow_alert.register(schedule, evening_digest.MORNING.wrap(send_telegram, "flow"), SCANNER_URL, _SCANNER_HEADERS)') == 1
 
 
 def test_stock_lines_v316():

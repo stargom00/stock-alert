@@ -218,12 +218,13 @@ def test_schedule_is_0845_kst_regardless_of_server_tz(server_tz, monkeypatch):
     monkeypatch.setenv("TZ", server_tz)
     time.tzset()
     try:
-        ns = _load({"register_macro_schedule"}, {"MACRO_TIME": "08:45", "macro_report": lambda: None})
+        ns = _load({"register_macro_schedule"}, {"MORNING_AT": "07:00", "macro_report": lambda: None, "_bundled": lambda fn, g, k: fn,
+                                                  "evening_digest": __import__("evening_digest")})   # v3.25 08:45 → 07:00 아침 준비 묶음
         sched = schedule.Scheduler()
         job = ns["register_macro_schedule"](sched)
         # schedule의 next_run은 서버 로컬 naive datetime
         next_kst = job.next_run.astimezone().astimezone(KST)
-        assert (next_kst.hour, next_kst.minute) == (8, 45), f"{server_tz}: {next_kst}"
+        assert (next_kst.hour, next_kst.minute) == (7, 0), f"{server_tz}: {next_kst}"
         assert timedelta(0) < next_kst - datetime.now(KST) <= timedelta(days=1)
     finally:
         monkeypatch.delenv("TZ")

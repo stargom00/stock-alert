@@ -265,7 +265,7 @@ def status_text(get_price, now_kst=None, tickers=None, fetch=fetch_daily):
 # ── v2.59 KR 전체 (스캐너) ────────────────────────────────────────────
 # 사용자 지시(2026-11-12) "전종목은 무리인가? 코스피 코스닥". 봇이 2,000종목 일봉을 직접 받는 대신 스캐너 KR 캐시로 판정한
 # GET /api/ma-cross?mode=intraday|close(v5.381)를 하루 두 번 읽는다. 대상 = 스캐너 KR 유니버스(시총 1000억 이상, 스팩 제외).
-KR_SLOTS = (("kr-intra", "intraday", 14, 0), ("kr-close", "close", 20, 20))
+KR_SLOTS = (("kr-intra", "intraday", 14, 46), ("kr-close", "close", 20, 20))   # v3.25 14:00 → 14:46 — 종가베팅 후보(14:48)와 같이 🌆 마감 전 한 통으로
 KR_WINDOW_MIN = 30
 KR_SHOW = 15
 

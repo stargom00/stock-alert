@@ -79,6 +79,6 @@ def test_digest_empty_is_explicit():
 
 def test_scheduled_and_persisted():
     assert "schedule.every(2).minutes.do(check_held_floors)" in SRC
-    assert 'schedule.every().day.at("08:52", "Asia/Seoul").do(held_floor_digest)' in SRC
+    assert 'schedule.every().day.at("07:02", "Asia/Seoul").do(_bundled(held_floor_digest, evening_digest.MORNING, "mine"))' in SRC   # v3.25 아침 준비 묶음
     assert '"held_floor_fired": _held_floor_fired' in SRC
     assert '_held_floor_fired.update(_sent_log_loaded.get("held_floor_fired")' in SRC

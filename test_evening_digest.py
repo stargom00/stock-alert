@@ -83,6 +83,56 @@ def test_flush_early_when_all_three_and_weekend_and_split():
 
 def test_wired_in_main():
     src = open("main.py", encoding="utf-8").read()
-    assert src.count("evening_digest.wrap(send_telegram,") == 5 and src.count("evening_digest.register(schedule, send_telegram)") == 1
-    for k in d.ORDER:
+    assert src.count("evening_digest.register(schedule, _send_telegram_raw)") == 1          # 묶음을 내보내는 쪽은 훅을 타지 않는 원래 전송
+    for k in ("theme", "money", "ma120", "turnover", "leaders"):
         assert src.count(f'evening_digest.wrap(send_telegram, "{k}"') == 1, k
+    for k in ("pullback", "macross", "rsi", "mine"):                                        # v3.25 저녁 칸 추가
+        assert src.count(f'evening_digest.EVENING.wrap(send_telegram, "{k}"') == 1, k
+    for k in ("flow", "watch"):
+        assert src.count(f'evening_digest.MORNING.wrap(send_telegram, "{k}"') == 1, k
+    for fn, g, k in (("macro_report", "MORNING", "macro"), ("morning_summary", "MORNING", "prices"), ("watch_digest", "MORNING", "mine"),
+                     ("check_recheck_events", "MORNING", "mine"), ("held_floor_digest", "MORNING", "mine"), ("check_jongga", "PRECLOSE", "jongga")):
+        assert src.count(f'_bundled({fn}, evening_digest.{g}, "{k}")') == 1, fn
+    assert 'evening_digest.PRECLOSE.wrap(evening_digest.EVENING.wrap(send_telegram, "macross"), "macross")' in src
+    assert "_SCANNER_HEADERS, alerts=False)   # v3.25 알림 꺼짐" in src                      # 옛 바구니 테마 점화 알림(새로 뜬 테마와 겹침)
+    assert "\nschedule.every().day.at(\"16:00\", \"Asia/Seoul\").do(scheduled_trading_value_report)" not in src
+    assert set(d.EVENING.order) >= {"theme", "money", "pullback", "ma120", "macross", "rsi", "turnover", "leaders", "mine"}
+
+
+def test_morning_and_preclose_bundles():
+    """v3.25 아침 준비(매일 · 섹터 수급이 오면 07:06, 아니면 07:12) · 마감 전(평일 · 둘 다 오면 14:50, 아니면 14:56)."""
+    g, st, sent, now = d.MORNING, {}, [], [at(7, 0)]
+    w = lambda k: g.wrap(sent.append, k, state=st, clock=lambda: now[0])
+    w("macro")("매크로"); w("mine")("일정"); w("mine")("대기 종목"); w("watch")("관찰")
+    assert sent == [] and st["buf"]["mine"] == "일정\n대기 종목"                            # 같은 칸에 두 번 오면 이어 붙는다
+    assert g.flush(sent.append, st, at(7, 6)) == 0                                          # 섹터 수급이 아직 — 기다린다
+    now[0] = at(7, 7); w("flow")("수급")
+    assert g.flush(sent.append, st, at(7, 8)) == 1 and sent[0].startswith("🌅 <b>아침 준비</b> · 12-16")
+    assert [sent[0].index(x) for x in ("매크로", "수급", "관찰", "일정")] == sorted(sent[0].index(x) for x in ("매크로", "수급", "관찰", "일정"))
+    now[0] = at(7, 20); w("flow")("늦은 수급")
+    assert sent[-1] == "늦은 수급"                                                          # 보낸 뒤엔 바로
+    st2, s2 = {}, []
+    g.wrap(s2.append, "macro", state=st2, clock=lambda: at(7, 0, 19))("토요일 매크로")       # 아침 묶음은 주말에도
+    assert s2 == [] and g.flush(s2.append, st2, at(7, 11, 19)) == 0 and g.flush(s2.append, st2, at(7, 12, 19)) == 1
+    s3 = []
+    g.wrap(s3.append, "macro", state={}, clock=lambda: at(9, 0))("창 밖")
+    g.wrap(s3.append, "macro", state={}, clock=lambda: at(7, 0))("개인 답장", chat_id=5) if False else None
+    assert s3 == ["창 밖"]
+    p, st4, s4 = d.PRECLOSE, {}, []
+    p.wrap(s4.append, "macross", state=st4, clock=lambda: at(14, 47))("이평")
+    assert p.flush(s4.append, st4, at(14, 55)) == 0 and p.flush(s4.append, st4, at(14, 56)) == 1 and s4[0].startswith("🌆 <b>마감 전</b>")
+    st5, s5 = {}, []
+    for k in ("macross", "jongga"):
+        p.wrap(s5.append, k, state=st5, clock=lambda: at(14, 48))(k)
+    assert p.flush(s5.append, st5, at(14, 49)) == 0 and p.flush(s5.append, st5, at(14, 50)) == 1 and s5[0].index("jongga") < s5[0].index("macross")
+    s6 = []
+    p.wrap(d.EVENING.wrap(s6.append, "macross", state={}, clock=lambda: at(14, 47, 19)), "macross", state={}, clock=lambda: at(14, 47, 19))("토요일")
+    assert s6 == ["토요일"]
+    assert len({g.path() for g in d.ALL}) == 3 and d.EVENING.path() == d.state_path()         # 상태 파일이 서로 다르다 · 저녁은 v3.23 이름 그대로
+
+
+def test_bundled_hook_in_main_source():
+    src = open("main.py", encoding="utf-8").read()
+    i = src.index("def send_telegram(message, chat_id=None):")
+    body = src[i:src.index("def _send_telegram_raw", i)]
+    assert 'if hook is not None and chat_id is None:' in body and "_SEND_HOOK.fn = None" in body and "finally:" in body

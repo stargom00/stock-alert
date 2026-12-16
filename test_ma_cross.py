@@ -123,7 +123,7 @@ def test_list_edit(tmp_path, monkeypatch):
 
 def test_registered_in_main():
     src = open(os.path.join(os.path.dirname(__file__), "main.py"), encoding="utf-8").read()
-    assert src.count("ma_cross.register(schedule, get_stock_data, send_telegram, SCANNER_URL, _SCANNER_HEADERS)") == 1
+    assert src.count("ma_cross.register(schedule, get_stock_data, evening_digest.PRECLOSE.wrap(") == 1   # v3.25 마감 전·저녁 묶음
     assert src.count("ma_cross.status_text(get_stock_data)") == 1
 
 
@@ -157,9 +157,9 @@ def _payload(mode="close", n240=1, n120=20, reason=None, session="2026-11-12"):
 def test_kr_due_slots():
     d = date(2026, 11, 12)                                   # 목
     at = lambda h, mi: datetime(d.year, d.month, d.day, h, mi, tzinfo=m.KST)
-    assert m.kr_due(at(13, 59), {}) == []
-    assert m.kr_due(at(14, 0), {}) == [("kr-intra:2026-11-12", "intraday")]
-    assert m.kr_due(at(14, 30), {}) == []
+    assert m.kr_due(at(14, 45), {}) == []                    # v3.25 14:00 → 14:46(마감 전 묶음)
+    assert m.kr_due(at(14, 46), {}) == [("kr-intra:2026-11-12", "intraday")]
+    assert m.kr_due(at(15, 16), {}) == []
     assert m.kr_due(at(20, 25), {}) == [("kr-close:2026-11-12", "close")]
     assert m.kr_due(at(20, 25), {"kr-close:2026-11-12": True}) == []
     assert m.kr_due(datetime(2026, 11, 14, 14, 5, tzinfo=m.KST), {}) == []   # 토
