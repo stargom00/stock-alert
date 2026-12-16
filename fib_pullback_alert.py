@@ -64,7 +64,10 @@ def line(r, again):
     head = f"• {'⭐ ' if r.get('mine') else ''}<a href=\"{stock_url(r['ticker'])}\">{r['name']}</a> {r['leg']}번째 눌림"
     if r.get("stage") == "눌림":
         vol = f" · 거래대금 {r['vol_keep_pct']}%" if r.get("vol_keep_pct") is not None else ""
-        return f"{head} — {evs or '눌림 중'} · 깊이 {r['depth']:.2f}{vol} · 꼭지 +{r['gain_pct']:g}%"
+        wave = ""
+        if r.get("wave_prev_pct") is not None:       # v3.26 파동끼리 거래대금(스캐너 v5.461) — 이번 상승에서 가장 큰 날 ÷ 앞 상승의 가장 큰 날
+            wave = f" · {'⚠ ' if r['wave_prev_pct'] < 100 else ''}앞 파동 거래대금의 {r['wave_prev_pct']}%"
+        return f"{head} — {evs or '눌림 중'} · 깊이 {r['depth']:.2f}{vol}{wave} · 꼭지 +{r['gain_pct']:g}%"
     return f"{head} — {evs}"
 
 

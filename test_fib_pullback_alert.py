@@ -69,3 +69,32 @@ def test_wired():
     src = open(os.path.join(HERE, "main.py"), encoding="utf-8").read()
     assert src.count('fib_pullback_alert.register(schedule, evening_digest.EVENING.wrap(send_telegram, "pullback")') == 1
     assert "fib_pullback_alert.ALIASES" in src and src.count("\nimport fib_pullback_alert\n") == 1
+
+
+def test_wave_money_line_v326():
+    p = json.loads(json.dumps(P))
+    rows = p["snapshot"]["rows"]
+    rows[0].update(wave_prev_pct=73, wave_top_eok=1088)
+    rows[1].update(wave_prev_pct=140, wave_top_eok=500)
+    t = m.text(p)
+    assert "거래대금 33% · ⚠ 앞 파동 거래대금의 73% · 꼭지 +19%" in t and "거래대금 85% · 앞 파동 거래대금의 140% · 꼭지" in t
+    assert m.text(P).count("앞 파동") == 0                                        # 값이 없는 판(첫 파동 · 옛 판)은 그대로
+
+
+def test_watch_quick_shortcut_v326():
+    import ast
+    import re
+    src = open(os.path.join(HERE, "main.py"), encoding="utf-8").read()
+    tree = ast.parse(src)
+    code = "\n".join(ast.get_source_segment(src, n) for n in tree.body
+                     if (isinstance(n, ast.FunctionDef) and n.name == "watch_quick_text")
+                     or (isinstance(n, ast.Assign) and getattr(n.targets[0], "id", "") == "_WATCH_QUICK"))
+    ns = {"re": re}
+    exec(code, ns)                                                               # main.py의 그 함수 그대로(재구현 아님)
+    f = ns["watch_quick_text"]
+    assert f("+에스피소프트 테마 대장") == "관찰종목 에스피소프트 테마 대장" and f("+ 443670") == "관찰종목 443670"
+    assert f("＋KH바텍") == "관찰종목 KH바텍" and f("+a\n+b 메모") == "관찰종목 a\n관찰종목 b 메모"
+    assert f("-에스피소프트") == "관찰종목삭제 에스피소프트" and f("-a\n-b") is None
+    for no in ("+3.5", "-2%", "+", "관찰종목 a", "+a\nb", "+a\n-b", "", "수급 +a", "-3"):
+        assert f(no) is None, no
+    assert src.index("quick = watch_quick_text(text)") < src.index('if text.startswith(("관찰종목삭제"')

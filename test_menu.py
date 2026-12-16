@@ -37,6 +37,9 @@ def test_menu_commands_are_routed():
             if len(w) > 1:
                 assert w[1] in ("등락", "52주"), c
             continue
+        if w[0][0] in "+-":                      # v3.26 단축 — watch_quick_text가 관찰종목 명령으로 바꿔 준다
+            assert "quick = watch_quick_text(text)" in open(os.path.join(os.path.dirname(__file__), "main.py"), encoding="utf-8").read()
+            continue
         if w[0].startswith("훈련"):
             if w[0] not in training:
                 missing.append(c)

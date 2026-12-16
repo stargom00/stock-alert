@@ -725,7 +725,7 @@ MENU_MESSAGE = (
     "<code>새테마</code> 조용하던 테마에 돈이 처음 몰린 날 · 장중 잠정 알림 + 20:20 이후 확정 정리\n"
     "<code>동시호가</code> 장 마감 동시호가가 평소보다 터진 종목 · 평일 15:32 이후 자동\n"
     "<code>대금폭발</code> 조용하던 종목(20일 평균 100억↓) 오늘 거래대금 1000억↑ · 장중 자동 + 20:20 정리\n"
-    "<code>관찰종목 이름 메모</code> 관찰 종목 기록(매일 07:00 목록) · <code>관찰종목</code> 목록 · <code>관찰종목삭제 번호</code>\n"
+    "<code>관찰종목 이름 메모</code> 관찰 종목 기록(매일 07:00 목록) · <code>관찰종목</code> 목록 · <code>관찰종목삭제 번호</code> · 단축 <code>+이름 메모</code> / <code>-이름</code> (v3.26)\n"
     "<code>매수추적</code> 내 매수 종목 6개월 추적 현황\n"
     "<code>매수추적 이름 티커 매수가</code> · <code>매수추적삭제 티커</code>\n"
     "<code>주간리뷰</code> 이번 주 선·테마·매수 추적 정리\n"
@@ -739,6 +739,35 @@ MENU_MESSAGE = (
     "<code>알려줘</code> 자세한 설명 · <code>아이디</code> 방 id"
 )
 
+_WATCH_QUICK = re.compile(r"^([+＋\-－])\s*(\S.*)$")
+
+
+def watch_quick_text(text):
+    """v3.26 사용자 2026-12-16 "내종목 추가 단축키도잇나?" — `+에스피소프트 메모` → `관찰종목 에스피소프트 메모`, `-에스피소프트` → `관찰종목삭제 에스피소프트`.
+    여러 줄이면 줄마다 +가 붙은 것만(첫 줄 기준으로 추가/삭제를 정한다). 숫자로만 시작하는 `+3.5` `-2%` 같은 말은 종목이 아니라서 건드리지 않는다
+    (6자리 종목 코드는 허용). 해당 없으면 None."""
+    lines = [l.strip() for l in str(text or "").splitlines() if l.strip()]
+    if not lines:
+        return None
+    m0 = _WATCH_QUICK.match(lines[0])
+    if not m0:
+        return None
+    add = m0.group(1) in "+＋"
+    if not add and len(lines) > 1:
+        return None                               # 삭제는 한 번에 한 종목(관찰종목삭제가 한 줄만 받는다)
+    out = []
+    for l in lines:
+        m = _WATCH_QUICK.match(l)
+        if not m or (m.group(1) in "+＋") != add:
+            return None
+        body = m.group(2).strip()
+        word = body.split()[0]
+        if re.match(r"^[\d.,%]+$", word) and not re.match(r"^\d{6}$", word):
+            return None
+        out.append(("관찰종목 " if add else "관찰종목삭제 ") + body)
+    return "\n".join(out)
+
+
 def handle_message(text, chat_id):
     text = text.strip()
     if text.startswith("/"):
@@ -747,6 +776,9 @@ def handle_message(text, chat_id):
     if text in MENU_ALIASES:
         send_telegram(MENU_MESSAGE, chat_id)
         return
+    quick = watch_quick_text(text)          # v3.26 단축: `+종목 [메모]` = 관찰종목 추가 · `-종목` = 관찰종목 삭제
+    if quick:
+        text = quick
 
     # 도움말 요청
     if text in ("알려줘", "사용방법", "사용법", "도움말", "도움", "help", "HELP", "?"):
