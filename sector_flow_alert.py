@@ -88,8 +88,9 @@ def surge_lines(s):
         return []
     r = meta["rule"]
     scope = "시총 1,000억↑" if meta.get("universe") == "mcap1000" else "⚠ 바구니 종목만"
+    exp = [f"⚠️ <b>{s['day'][5:]}은 {meta['expiry']}</b> — 아래는 수급이 아니라 만기 청산·차익거래일 수 있어"] if meta.get("expiry") else []
     first, more = [x for x in lst if x["nth"] == 1], [x for x in lst if x["nth"] > 1]
-    out = [f"🔥 <b>수급 터진 종목</b> · 평소의 {r['mult']:g}배↑ · {r['min_eok']:g}억↑ · {scope}"]
+    out = [f"🔥 <b>수급 터진 종목</b> · 평소의 {r['mult']:g}배↑ · {r['min_eok']:g}억↑ · {scope}"] + exp
     if first:
         out.append(f"<b>첫날 {len(first)}</b>")
         out += [f"• {_surge_item(x)}" for x in first[:SURGE_FIRST]]
@@ -100,7 +101,26 @@ def surge_lines(s):
         out += [f"• {_surge_item(x)} · {x['nth']}번째" for x in more[:SURGE_MORE]]
         if len(more) > SURGE_MORE:
             out.append(f"  <i>외 {len(more) - SURGE_MORE}종목</i>")
-    return out + [""]
+    return out + track_lines(s) + [""]
+
+
+def track_lines(s):
+    """v3.20 터진 뒤 추적 한 줄(스캐너 v5.456 surge_track) — 없으면 []. 판정 묶음 = 등록 뒤 첫날 사건(만기일 제외)."""
+    t = s.get("surge_track")
+    if not t:
+        return []
+    g = t["first_fwd"]
+
+    def one(lbl, st):
+        return f"{lbl} {st['n']}건 시장 대비 {st['x_med']:+g}%p · 플러스 {st['x_pos_pct']:g}%" if st["n"] else f"{lbl} 아직 0건"
+    tail = "" if t.get("ready") else f" · {t['review_min']}건 전엔 결론 없음"
+    return [f"<i>📒 추적(첫날 {g['events']}건): {one('5일 뒤', g['5'])} / {one('10일 뒤', g['10'])}{tail}</i>"]
+
+
+def expiry_line(p):
+    """v3.20 오늘이 옵션 만기일이면 아침 메시지 맨 위에 한 줄(스캐너 /api/sector-flow expiry_today)."""
+    k = p.get("expiry_today")
+    return [f"📅 <b>오늘({(p.get('today') or '')[5:]})은 {k}</b> — 장 막판 수급·거래량이 튈 수 있어. 내일 아침 '수급 터진 종목'은 걸러서 봐", ""] if k else []
 
 
 def board_text(p, url=None):
@@ -109,7 +129,7 @@ def board_text(p, url=None):
         return "📊 섹터 수급 판이 아직 없어 — 거래일 장 마감 뒤 외국인·기관 값이 나오면 처음 만들어져."
     bs = [b for b in s.get("baskets") or [] if b.get("n_ok")]
     good = [b["name"] for b in bs if b.get("good")]
-    out = surge_lines(s) + [f"📊 <b>섹터 수급</b> · {s['day'][5:]} 종가까지 (외국인+기관 순매수, 5일)", "",
+    out = expiry_line(p) + surge_lines(s) + [f"📊 <b>섹터 수급</b> · {s['day'][5:]} 종가까지 (외국인+기관 순매수, 5일)", "",
            f"✅ 양호(5·20일 둘 다 +) {len(good)}개: {', '.join(good) if good else '없음'}", "",
            f"<b>들어오는 쪽</b> 상위 {TOP}"]
     out += [_line(i + 1, b) for i, b in enumerate(bs[:TOP])]

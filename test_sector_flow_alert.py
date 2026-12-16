@@ -92,3 +92,28 @@ def test_surge_section_v319():
     ls = a.surge_lines(s)
     assert "시총 1,000억↑" in ls[0] and ls[1] == "<b>첫날 12</b>" and sum(x.startswith("• ") and "첫" in x for x in ls) == 10 and "외 2종목" in "\n".join(ls)
     assert "(평소의 100+배)" in ls[2] and sum("3번째" in x for x in ls) == 5 and "외 2종목</i>" in ls[-2] and "외국인도 +40억" in "\n".join(ls) and ls[-1] == ""
+
+
+def test_expiry_and_track_v320():
+    p = json.load(open(os.path.join(ROOT, "test_fixtures", "sector_flow_20261215_v3.json"), encoding="utf-8"))
+    base = a.board_text(p)
+    assert "📅" not in base and "만기" not in base.split("<i>")[0] and "📒" not in base                # 옛 응답 — 줄이 안 붙는다
+    # 오늘이 만기일 — 맨 위 한 줄
+    t = a.board_text({**p, "today": "2027-03-11", "expiry_today": "선물옵션 동시만기일"})
+    assert t.startswith("📅 <b>오늘(03-11)은 선물옵션 동시만기일</b>") and t.index("📅") < t.index("🔥")
+    assert a.expiry_line({"expiry_today": None, "today": "2026-12-16"}) == []
+    # 만기일 판 — 칸 안에 경고
+    s = json.loads(json.dumps(p["snapshot"]))
+    s["surge_meta"]["expiry"] = "옵션 만기일"
+    ls = a.surge_lines(s)
+    assert ls[1] == "⚠️ <b>12-15은 옵션 만기일</b> — 아래는 수급이 아니라 만기 청산·차익거래일 수 있어" and ls[2].startswith("<b>첫날")
+    # 추적 줄 — 스캐너 flow_surge_track.summary 모양
+    st = lambda n, x=None, pos=None: {"n": n, "x_med": x, "d_med": x, "x_pos_pct": pos}
+    s["surge_track"] = {"first_fwd": {"events": 12, "5": st(7, -1.25, 42.9), "10": st(0)}, "first": {"events": 92, "5": st(35, -4.66, 28.6), "10": st(0)},
+                        "review_min": 100, "ready": False, "registered_on": "2026-12-15"}
+    ls = a.surge_lines(s)
+    assert ls[-2] == "<i>📒 추적(첫날 12건): 5일 뒤 7건 시장 대비 -1.25%p · 플러스 42.9% / 10일 뒤 아직 0건 · 100건 전엔 결론 없음</i>" and ls[-1] == ""
+    s["surge_track"]["ready"] = True
+    s["surge_track"]["first_fwd"]["10"] = st(100, 2.5, 61.0)
+    assert "10일 뒤 100건 시장 대비 +2.5%p · 플러스 61%</i>" in a.surge_lines(s)[-2] and "결론 없음" not in a.surge_lines(s)[-2]
+    assert a.track_lines({}) == []
