@@ -27,6 +27,8 @@ def test_menu_commands_are_routed():
     cmds = re.findall(r"<code>(.*?)</code>", menu)
     assert len(cmds) >= 15
     handled = _handled_words()
+    import held_cmd                              # v3.27 보유 명령의 낱말은 held_cmd 상수에 있다(main.py는 그 상수로 가른다)
+    handled |= set(held_cmd.LIST) | set(held_cmd.DEL)
     # 종목·코인 이름은 일반 조회 경로(첫 단어 = 종목, 둘째 = 등락/52주), 훈련 명령은 training.handle로 간다
     lookup = {"삼성전자", "AAPL", "BTC"}
     training = open(os.path.join(os.path.dirname(__file__), "training.py"), encoding="utf-8").read()

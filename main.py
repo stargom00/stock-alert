@@ -726,6 +726,7 @@ MENU_MESSAGE = (
     "<code>동시호가</code> 장 마감 동시호가가 평소보다 터진 종목 · 평일 15:32 이후 자동\n"
     "<code>대금폭발</code> 조용하던 종목(20일 평균 100억↓) 오늘 거래대금 1000억↑ · 장중 자동 + 20:20 정리\n"
     "<code>관찰종목 이름 메모</code> 관찰 종목 기록(매일 07:00 목록) · <code>관찰종목</code> 목록 · <code>관찰종목삭제 번호</code> · 단축 <code>+이름 메모</code> / <code>-이름</code> (v3.26)\n"
+    "<code>보유 이름 매수가</code> 보유 종목 직접 넣기(토스에 없는 계좌) · <code>보유</code> 목록 · <code>보유삭제 이름</code> (v3.27)\n"
     "<code>매수추적</code> 내 매수 종목 6개월 추적 현황\n"
     "<code>매수추적 이름 티커 매수가</code> · <code>매수추적삭제 티커</code>\n"
     "<code>주간리뷰</code> 이번 주 선·테마·매수 추적 정리\n"
@@ -827,6 +828,15 @@ def handle_message(text, chat_id):
     if text in ("주간리뷰", "주간 리뷰", "토요리뷰", "리뷰"):   # v2.95 토요일 주간 리뷰를 지금 다시
         import review
         send_telegram(review.weekly_text(get_stock_data, SCANNER_URL, _SCANNER_HEADERS), chat_id)
+        return
+    if text.startswith(held_cmd.DEL):         # v3.27 보유 종목 직접 넣기(스캐너 v5.462)
+        send_telegram(held_cmd.remove_text(text, resolve_ticker, naver_name_search), chat_id)
+        return
+    if text in held_cmd.LIST:
+        send_telegram(held_cmd.list_text(), chat_id)
+        return
+    if text.startswith(("보유 ", "보유종목 ", "보유 종목 ")):
+        send_telegram(held_cmd.add_text(text, resolve_ticker, naver_name_search), chat_id)
         return
     if text.startswith(("관찰종목삭제", "관찰종목 삭제", "관찰 종목 삭제")):   # v3.00 관찰 종목 기록(매일 07:00 KST 목록)
         import watch_notes
@@ -3218,6 +3228,8 @@ fib_pullback_alert.register(schedule, evening_digest.EVENING.wrap(send_telegram,
 import ma120_break_alert
 ma120_break_alert.register(schedule, evening_digest.wrap(send_telegram, "ma120"), SCANNER_URL, _SCANNER_HEADERS)   # v3.08 120일선 돌파 장대양봉(스캐너 v5.416)
 import watch_notes
+import held_cmd
+held_cmd.configure(SCANNER_URL, _SCANNER_HEADERS)   # v3.27 보유 종목 직접 넣기(스캐너 v5.462)
 watch_notes.configure(SCANNER_URL, _SCANNER_HEADERS)   # v3.02 스캐너 관찰 목록 하나로(종목 페이지 + 관찰과 같은 목록)
 watch_notes.register(schedule, get_stock_data, evening_digest.MORNING.wrap(send_telegram, "watch"))   # v3.00 관찰 종목 매일 07:00 KST
 import buy_track
