@@ -61,3 +61,20 @@ def test_surge_days_line_v319():
     assert "🔥 <b>평소보다 크게 들어온 날</b> 12-11 기관 +106억(12.8배) · 12-14 기관 +105억(7.7배)" in t
     assert t.index("평소보다 크게") < t.index("외국인 보유율")
     assert "평소보다 크게 들어온 날" not in m.text({**FX, "surge_days": []})
+
+
+def test_header_lines_up_with_number_columns():
+    """v3.21 머리말의 오른쪽 끝이 숫자 칸 오른쪽 끝과 반 칸 안에서 맞는다(한글 한 자 = KW칸)."""
+    import json, re
+    import stock_flow_cmd as m
+    h = m.header().replace(" (만 주)", "")
+    w = lambda s: sum(m.KW if ord(c) > 0x2E80 else 1 for c in s)
+    for label, end in m.COLS:
+        got = w(h[:h.index(label) + len(label)])
+        assert abs(got - end) <= 0.5, (label, got, end)
+    p = json.load(open("test_fixtures/stock_flow_sl_20261215.json", encoding="utf-8"))
+    body = re.search(r"<pre>(.*?)</pre>", m.text(p), re.S).group(1).split("\n")
+    assert body[0] == m.header()
+    for line in body[1:]:                                  # 숫자 줄의 칸 끝 = COLS (서식을 바꾸면 여기서 걸린다)
+        ends = [x.end() for x in re.finditer(r"\S+", line)]
+        assert ends == [5] + [e for _, e in m.COLS], line

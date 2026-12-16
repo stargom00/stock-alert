@@ -37,6 +37,19 @@ def qty(n):
     return f"{n / 1e4:+.1f}".replace("-", "−")
 
 
+KW = 1.4   # 텔레그램 고정폭 글꼴에서 한글 한 자 너비 ÷ 숫자 한 자 너비 — 2026-12-16 사용자 맥 캡처 실측 1.35~1.42(2가 아니다)
+COLS = (("종가", 14), ("외국인", 22), ("기관", 29), ("개인", 36))   # (머리말, 그 칸 숫자의 오른쪽 끝 자리) — 아래 줄 서식과 같이 바꿀 것
+
+
+def header():
+    """머리말을 숫자 칸 오른쪽 끝에 맞춘다 — 한글을 2칸으로 세면 왼쪽으로 밀린다(빈칸은 정수라 오차 반 칸 이내)."""
+    s, w = "날짜", 2 * KW
+    for label, end in COLS:
+        n = max(1, round(end - len(label) * KW - w))
+        s, w = s + " " * n + label, w + n + len(label) * KW
+    return s + " (만 주)"
+
+
 def text(p):
     out = [f"💸 <b><a href=\"{stock_url(p['ticker'])}\">{p['name']}</a></b> {p['ticker'].split('.')[0]} 수급 · {p['to'][5:]}까지"]
     for w in ("5", "20"):
@@ -49,7 +62,7 @@ def text(p):
     h = p.get("foreign_hold")
     if h:
         out.append(f"외국인 보유율 {h['first']:g}% → {h['last']:g}% ({p['days']}거래일)")
-    rows = ["날짜      종가  외국인   기관   개인 (만 주)"]
+    rows = [header()]
     for r in reversed(p["rows"]):
         rows.append(f"{r['date'][5:]} {r['close']:>8,.0f} {qty(r['foreign']):>7} {qty(r['organ']):>6} {qty(r['individual']):>6}")
     out.append("<pre>" + "\n".join(rows) + "</pre>")
