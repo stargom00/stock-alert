@@ -72,20 +72,51 @@ def _line(i, b, side="buy"):
     return out + (f"\n   {'▲' if side == 'buy' else '▼'} {_stocks(ms)}" if ms else "")
 
 
+SURGE_FIRST, SURGE_MORE = 10, 5
+
+
+def _surge_item(x):
+    mult = "100+" if x["mult"] >= 100 else f"{x['mult']:g}"
+    both = f" · {x['other']['who_ko']}도 {eok(x['other']['eok'])}" if x.get("both") and x.get("other") else ""
+    return f"<a href=\"{stock_url(x['ticker'])}\">{x['name']}</a> {x['who_ko']} {eok(x['eok'])} (평소의 {mult}배{both})"
+
+
+def surge_lines(s):
+    """v3.19 수급 터진 종목(스캐너 v5.455 surge) — 없거나 옛 판이면 []. 첫날 최대 SURGE_FIRST, 이어짐 최대 SURGE_MORE."""
+    meta, lst = s.get("surge_meta"), s.get("surge") or []
+    if not meta or not lst:
+        return []
+    r = meta["rule"]
+    scope = "시총 1,000억↑" if meta.get("universe") == "mcap1000" else "⚠ 바구니 종목만"
+    first, more = [x for x in lst if x["nth"] == 1], [x for x in lst if x["nth"] > 1]
+    out = [f"🔥 <b>수급 터진 종목</b> · 평소의 {r['mult']:g}배↑ · {r['min_eok']:g}억↑ · {scope}"]
+    if first:
+        out.append(f"<b>첫날 {len(first)}</b>")
+        out += [f"• {_surge_item(x)}" for x in first[:SURGE_FIRST]]
+        if len(first) > SURGE_FIRST:
+            out.append(f"  <i>외 {len(first) - SURGE_FIRST}종목 — 스캐너 주도 섹터</i>")
+    if more:
+        out.append(f"<b>이어짐 {len(more)}</b>")
+        out += [f"• {_surge_item(x)} · {x['nth']}번째" for x in more[:SURGE_MORE]]
+        if len(more) > SURGE_MORE:
+            out.append(f"  <i>외 {len(more) - SURGE_MORE}종목</i>")
+    return out + [""]
+
+
 def board_text(p, url=None):
     s = p.get("snapshot")
     if not s:
         return "📊 섹터 수급 판이 아직 없어 — 거래일 장 마감 뒤 외국인·기관 값이 나오면 처음 만들어져."
     bs = [b for b in s.get("baskets") or [] if b.get("n_ok")]
     good = [b["name"] for b in bs if b.get("good")]
-    out = [f"📊 <b>섹터 수급</b> · {s['day'][5:]} 종가까지 (외국인+기관 순매수, 5일)", "",
+    out = surge_lines(s) + [f"📊 <b>섹터 수급</b> · {s['day'][5:]} 종가까지 (외국인+기관 순매수, 5일)", "",
            f"✅ 양호(5·20일 둘 다 +) {len(good)}개: {', '.join(good) if good else '없음'}", "",
            f"<b>들어오는 쪽</b> 상위 {TOP}"]
     out += [_line(i + 1, b) for i, b in enumerate(bs[:TOP])]
     out += ["", f"<b>빠지는 쪽</b> 하위 {BOTTOM}"]
     out += [_line(len(bs) - BOTTOM + i + 1, b, "sell") for i, b in enumerate(bs[-BOTTOM:])]
     miss = [b["name"] for b in s.get("baskets") or [] if not b.get("n_ok")]
-    tail = "<i>▲ 그 섹터에서 외국인+기관이 5일간 가장 많이 산 종목 · ▼ 가장 많이 판 종목 · 🤝 둘 다 순매수 · 표시 전용 · 측정 전 · 합계는 시총 큰 종목이 좌우해"
+    tail = "<i>🔥 = 외국인·기관 순매수가 그 종목 평소(앞 거래일 평균)보다 크게 들어온 날, 첫날 = 최근 10거래일 안 처음 · ▲ 그 섹터에서 외국인+기관이 5일간 가장 많이 산 종목 · ▼ 가장 많이 판 종목 · 🤝 둘 다 순매수 · 표시 전용 · 측정 전 · 합계는 시총 큰 종목이 좌우해"
     tail += f" · ⚠ 못 받은 섹터: {', '.join(miss)}" if miss else ""
     out += ["", tail + "</i>" + (f"\n{url}/leaders" if url else "")]
     return "\n".join(out)

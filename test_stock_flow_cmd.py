@@ -51,3 +51,13 @@ def test_routed_before_sector_flow():
     src = open(os.path.join(ROOT, "main.py"), encoding="utf-8").read()
     a, b = src.index('if text.startswith(("수급 ", "종목수급 ")):'), src.index('if text in ("수급", "섹터수급", "섹터 수급"):')
     assert a < b and src.count("stock_flow_cmd.on_demand(q)") == 1 and "<code>수급 종목명</code>" in src
+
+
+def test_surge_days_line_v319():
+    assert "평소보다 크게 들어온 날" not in m.text(FX)                                   # 옛 응답(surge_days 없음)
+    p = {**FX, "surge_days": [{"date": "2026-12-11", "who_ko": "기관", "eok": 106.2, "base_eok": 8.3, "mult": 12.8},
+                              {"date": "2026-12-14", "who_ko": "기관", "eok": 105.1, "base_eok": 13.7, "mult": 7.7}]}
+    t = m.text(p)
+    assert "🔥 <b>평소보다 크게 들어온 날</b> 12-11 기관 +106억(12.8배) · 12-14 기관 +105억(7.7배)" in t
+    assert t.index("평소보다 크게") < t.index("외국인 보유율")
+    assert "평소보다 크게 들어온 날" not in m.text({**FX, "surge_days": []})

@@ -72,3 +72,23 @@ def test_stock_lines_v316():
     last = t[t.index("18. <b>면세·카지노·여행</b>"):t.index("<i>")]
     assert "▼ " in last and "호텔신라</a> −700억" in last and "파라다이스" not in last  # 빠지는 섹터엔 파는 종목만
     assert "▲ 그 섹터에서" in t and "🤝 둘 다 순매수" in t
+
+
+def test_surge_section_v319():
+    """v3.19 수급 터진 종목 — 스캐너 v5.455가 로컬에서 실제로 만든 12-15 판(바구니 종목 범위)."""
+    p = json.load(open(os.path.join(ROOT, "test_fixtures", "sector_flow_20261215_v3.json"), encoding="utf-8"))
+    t = a.board_text(p)
+    assert t.startswith("🔥 <b>수급 터진 종목</b> · 평소의 7배↑ · 30억↑ · ⚠ 바구니 종목만\n<b>첫날 4</b>\n• <a href=")
+    assert "쿠콘</a> 기관 +46억 (평소의 62.4배)" in t and "symbol=KRX:294570" in t
+    assert "<b>이어짐 1</b>\n• " in t and "코나아이</a> 기관 +74억 (평소의 10.4배) · 2번째" in t
+    assert t.index("🔥 <b>수급 터진 종목") < t.index("📊 <b>섹터 수급</b> · 12-15") and "▲ <a href=" in t     # 대표 종목 줄도 같이
+    assert a.surge_lines(FX["snapshot"]) == []                                                        # 옛 판 — 칸이 안 나온다
+    assert a.surge_lines({**p["snapshot"], "surge": []}) == []                                        # 터진 게 없는 날도 안 나온다
+    s = json.loads(json.dumps(p["snapshot"]))
+    s["surge_meta"]["universe"] = "mcap1000"
+    one = s["surge"][0]
+    s["surge"] = [{**one, "ticker": f"{i:06d}.KS", "name": f"첫{i}", "nth": 1, "mult": 150.0} for i in range(12)] + \
+                 [{**one, "ticker": f"9{i:05d}.KS", "name": f"이{i}", "nth": 3, "both": True, "other": {"who_ko": "외국인", "eok": 40.0, "mult": 8.0}} for i in range(7)]
+    ls = a.surge_lines(s)
+    assert "시총 1,000억↑" in ls[0] and ls[1] == "<b>첫날 12</b>" and sum(x.startswith("• ") and "첫" in x for x in ls) == 10 and "외 2종목" in "\n".join(ls)
+    assert "(평소의 100+배)" in ls[2] and sum("3번째" in x for x in ls) == 5 and "외 2종목</i>" in ls[-2] and "외국인도 +40억" in "\n".join(ls) and ls[-1] == ""

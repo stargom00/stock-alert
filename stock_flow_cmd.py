@@ -42,6 +42,10 @@ def text(p):
     for w in ("5", "20"):
         s = p["sums"][w]
         out.append(f"<b>{s['n']}일 합</b> 외 {eok(s['foreign'])} · 기 {eok(s['organ'])} · 개 {eok(s['individual'])}")
+    sd = p.get("surge_days") or []
+    if sd:                                                   # v3.19 평소보다 크게 들어온 날(스캐너 v5.455) — 있을 때만
+        out.append("🔥 <b>평소보다 크게 들어온 날</b> " + " · ".join(
+            f"{d['date'][5:]} {d['who_ko']} {eok(d['eok'])}({'100+' if d['mult'] >= 100 else format(d['mult'], 'g')}배)" for d in sd))
     h = p.get("foreign_hold")
     if h:
         out.append(f"외국인 보유율 {h['first']:g}% → {h['last']:g}% ({p['days']}거래일)")
