@@ -50,11 +50,33 @@ def header():
     return s + " (만 주)"
 
 
+STEADY = 6        # 강의(플스포 18강) "6~7일 정도 꾸준히" — 이 날 수부터 굵게
+
+
+def _streak(who, x):
+    n = x.get("n") or 0
+    if abs(n) < 2:
+        return None
+    t = f"{who} {abs(n)}{'일+' if x.get('capped') else '일'} 연속 {'순매수' if n > 0 else '순매도'} {eok(x['eok'])}"
+    return f"<b>{t}</b>" if n >= STEADY else t
+
+
+def streak_line(st):
+    """v3.24 이어서 사거나 판 날 수(스캐너 v5.459 streak) — 2일 이상만. 6일 이상 순매수는 굵게."""
+    if not st:
+        return None
+    parts = [x for x in (_streak("외국인", st.get("foreign") or {}), _streak("기관", st.get("organ") or {})) if x]
+    return "🔁 " + " · ".join(parts) if parts else None
+
+
 def text(p):
     out = [f"💸 <b><a href=\"{stock_url(p['ticker'])}\">{p['name']}</a></b> {p['ticker'].split('.')[0]} 수급 · {p['to'][5:]}까지"]
     for w in ("5", "20"):
         s = p["sums"][w]
         out.append(f"<b>{s['n']}일 합</b> 외 {eok(s['foreign'])} · 기 {eok(s['organ'])} · 개 {eok(s['individual'])}")
+    st = streak_line(p.get("streak"))
+    if st:
+        out.append(st)
     sd = p.get("surge_days") or []
     if sd:                                                   # v3.19 평소보다 크게 들어온 날(스캐너 v5.455) — 있을 때만
         out.append("🔥 <b>평소보다 크게 들어온 날</b> " + " · ".join(

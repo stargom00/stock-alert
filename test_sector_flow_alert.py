@@ -117,3 +117,19 @@ def test_expiry_and_track_v320():
     s["surge_track"]["first_fwd"]["10"] = st(100, 2.5, 61.0)
     assert "10일 뒤 100건 시장 대비 +2.5%p · 플러스 61%</i>" in a.surge_lines(s)[-2] and "결론 없음" not in a.surge_lines(s)[-2]
     assert a.track_lines({}) == []
+
+
+def test_steady_section_v324():
+    """꾸준히 사는 종목(스캐너 v5.459 steady — 2026-12-15 실측 숫자)."""
+    steady = [{"ticker": "226320.KQ", "name": "잇츠한불", "both": True, "eok": 16.5, "foreign": {"n": 16, "eok": 14.7, "capped": False}, "organ": {"n": 6, "eok": 1.8, "capped": False}},
+              {"ticker": "034730.KS", "name": "SK", "both": False, "eok": 2326.7, "foreign": {"n": -7, "eok": -1349.9, "capped": False}, "organ": {"n": 14, "eok": 2326.7, "capped": False}},
+              {"ticker": "000810.KS", "name": "삼성화재", "both": False, "eok": 1270.5, "foreign": {"n": 20, "eok": 1270.5, "capped": True}, "organ": {"n": 1, "eok": 3.0, "capped": False}}]
+    s = {"steady": steady + [dict(steady[1], name=f"더{i}") for i in range(6)], "steady_meta": {"foreign": 45, "organ": 93, "both": 2, "days": 6, "shown": 9}}
+    ls = a.steady_lines(s)
+    assert ls[0] == "🔁 <b>꾸준히 사는 종목</b> (6일 이상 연속) · 외국인 45 · 기관 93 · 둘 다 2" and len(ls) == 1 + a.STEADY_SHOW + 1 and ls[-1] == ""
+    assert ls[1].startswith("• ★ <a href=") and "잇츠한불</a> 외 16일 +15억 · 기 6일 +2억" in ls[1]
+    assert "SK</a> 외 7일째 순매도 · 기 14일 +2,327억" in ls[2] and "★" not in ls[2]
+    assert "삼성화재</a> 외 20일+ +1,270억" in ls[3] and "기 " not in ls[3].split("</a>")[1]
+    assert a.steady_lines({}) == [] and a.steady_lines({"steady": []}) == []
+    full = a.board_text({"ok": True, "snapshot": {**FX["snapshot"], **s}})
+    assert full.index("꾸준히 사는 종목") < full.index("섹터 수급</b>") and "꾸준히" not in a.board_text(FX)

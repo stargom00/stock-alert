@@ -123,13 +123,36 @@ def expiry_line(p):
     return [f"📅 <b>오늘({(p.get('today') or '')[5:]})은 {k}</b> — 장 막판 수급·거래량이 튈 수 있어. 내일 아침 '수급 터진 종목'은 걸러서 봐", ""] if k else []
 
 
+STEADY_SHOW = 6      # 아침 알림에 보이는 꾸준히 사는 종목 수
+
+
+def _who(tag, x, days):
+    n = x.get("n") or 0
+    if n >= days:
+        return f"{tag} {n}{'일+' if x.get('capped') else '일'} {eok(x['eok'])}"
+    return f"{tag} {abs(n)}일째 순매도" if n <= -2 else None
+
+
+def steady_lines(s):
+    """v3.24 외국인·기관이 6일 이상 이어서 산 종목(스캐너 v5.459 steady) — 둘 다 이어 산 종목이 앞, 금액 큰 순. 반대쪽이 파는 중이면 같이 적는다."""
+    rows, m = s.get("steady") or [], s.get("steady_meta") or {}
+    if not rows:
+        return []
+    d = m.get("days", 6)
+    out = [f"🔁 <b>꾸준히 사는 종목</b> ({d}일 이상 연속) · 외국인 {m.get('foreign', 0)} · 기관 {m.get('organ', 0)} · 둘 다 {m.get('both', 0)}"]
+    for x in rows[:STEADY_SHOW]:
+        parts = [y for y in (_who("외", x["foreign"], d), _who("기", x["organ"], d)) if y]
+        out.append(f"• {'★ ' if x.get('both') else ''}<a href=\"{stock_url(x['ticker'])}\">{x['name']}</a> " + " · ".join(parts))
+    return out + [""]
+
+
 def board_text(p, url=None):
     s = p.get("snapshot")
     if not s:
         return "📊 섹터 수급 판이 아직 없어 — 거래일 장 마감 뒤 외국인·기관 값이 나오면 처음 만들어져."
     bs = [b for b in s.get("baskets") or [] if b.get("n_ok")]
     good = [b["name"] for b in bs if b.get("good")]
-    out = expiry_line(p) + surge_lines(s) + [f"📊 <b>섹터 수급</b> · {s['day'][5:]} 종가까지 (외국인+기관 순매수, 5일)", "",
+    out = expiry_line(p) + surge_lines(s) + steady_lines(s) + [f"📊 <b>섹터 수급</b> · {s['day'][5:]} 종가까지 (외국인+기관 순매수, 5일)", "",
            f"✅ 양호(5·20일 둘 다 +) {len(good)}개: {', '.join(good) if good else '없음'}", "",
            f"<b>들어오는 쪽</b> 상위 {TOP}"]
     out += [_line(i + 1, b) for i, b in enumerate(bs[:TOP])]

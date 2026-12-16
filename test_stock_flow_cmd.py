@@ -78,3 +78,14 @@ def test_header_lines_up_with_number_columns():
     for line in body[1:]:                                  # 숫자 줄의 칸 끝 = COLS (서식을 바꾸면 여기서 걸린다)
         ends = [x.end() for x in re.finditer(r"\S+", line)]
         assert ends == [5] + [e for _, e in m.COLS], line
+
+
+def test_streak_line_v324():
+    """이어서 사거나 판 날 수(스캐너 v5.459 streak) — 2일 이상만, 6일 이상 순매수는 굵게, 20거래일 내내면 '일+'."""
+    st = {"foreign": {"n": -7, "eok": -1349.9, "capped": False}, "organ": {"n": 14, "eok": 2326.7, "capped": False}}
+    assert m.streak_line(st) == "🔁 외국인 7일 연속 순매도 −1,350억 · <b>기관 14일 연속 순매수 +2,327억</b>"
+    assert m.streak_line({"foreign": {"n": 20, "eok": 50.0, "capped": True}, "organ": {"n": 1, "eok": 3.0, "capped": False}}) == "🔁 <b>외국인 20일+ 연속 순매수 +50억</b>"
+    assert m.streak_line({"foreign": {"n": 5, "eok": 5.0}, "organ": {"n": 0, "eok": 0.0}}) == "🔁 외국인 5일 연속 순매수 +5억"
+    assert m.streak_line({"foreign": {"n": 1, "eok": 1.0}, "organ": {"n": -1, "eok": -1.0}}) is None and m.streak_line(None) is None
+    t = m.text({**FX, "streak": st})
+    assert t.split("\n")[3].startswith("🔁 외국인 7일") and "🔁" not in m.text(FX)        # 5일 합 · 20일 합 다음 줄, 옛 스캐너 응답이면 없음

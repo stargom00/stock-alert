@@ -165,3 +165,9 @@ def test_money_line():
             "first_leader": "쿠콘", "leader_changed": True}
     assert m.money_line(more) == ["   💵 들어온 돈 +1.2조 · 1위 종목 50% · 첫날의 60% · 누적 +1,350억 · 대장 바뀜(쿠콘 →)"]
     assert m.money_line(LOCAL) == [] and len(m.item_lines(first)) == 3 and "💵" in m.item_lines(first)[1]
+
+
+def test_leader_fade_v324():
+    more = {**LOCAL, "nth": 2, "excess_eok": 100.0, "top1_pct": 40, "keep_pct": 80, "cum_excess_eok": 500.0, "leader_keep_pct": 31, "leader_fade": True, "leader_changed": False}
+    assert m.money_line(more) == ["   💵 들어온 돈 +100억 · 1위 종목 40% · 첫날의 80% · 누적 +500억 · ⚠ 대장 거래대금 최고의 31%"]
+    assert "⚠" not in m.money_line({**more, "leader_fade": False})[0]

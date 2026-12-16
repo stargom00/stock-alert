@@ -86,6 +86,8 @@ def money_line(i):
         parts.append(f"첫날의 {i['keep_pct']}%")
     if i.get("cum_excess_eok") is not None:
         parts.append(f"누적 +{eok(i['cum_excess_eok'])}")
+    if i.get("leader_fade"):                              # v3.24 대장이 오르는데 거래대금은 이 흐름 최고의 절반 아래(스캐너 v5.459)
+        parts.append(f"⚠ 대장 거래대금 최고의 {i['leader_keep_pct']}%")
     if i.get("leader_changed"):
         parts.append(f"대장 바뀜({i.get('first_leader')} →)")
     return ["   💵 " + " · ".join(parts)]
