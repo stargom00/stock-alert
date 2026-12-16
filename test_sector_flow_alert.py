@@ -38,13 +38,15 @@ def test_check_window_and_once_per_board():
     a._cfg["url"] = "https://x"
     get = lambda *x, **k: R(FX)
     sent, st = [], {}
-    mon_7 = datetime(2026, 12, 7, 7, 55, tzinfo=KST)
-    mon_8 = datetime(2026, 12, 7, 8, 0, tzinfo=KST)
-    sat_9 = datetime(2026, 12, 5, 9, 0, tzinfo=KST)
-    assert a.check(sent.append, get, st, now=mon_7) is None and a.check(sent.append, get, st, now=sat_9) is None
-    assert a.check(sent.append, get, st, now=mon_8) == "2026-12-04" and len(sent) == 1
-    assert a.check(sent.append, get, st, now=datetime(2026, 12, 7, 8, 5, tzinfo=KST)) is None and len(sent) == 1
-    assert a.check(sent.append, get, st, now=datetime(2026, 12, 7, 12, 0, tzinfo=KST)) is None
+    mon_6 = datetime(2026, 12, 7, 6, 55, tzinfo=KST)
+    mon_7 = datetime(2026, 12, 7, 7, 0, tzinfo=KST)
+    sat_8 = datetime(2026, 12, 5, 8, 0, tzinfo=KST)
+    assert a.check(sent.append, get, st, now=mon_6) is None and a.check(sent.append, get, st, now=sat_8) is None
+    assert a.check(sent.append, get, st, now=mon_7) == "2026-12-04" and len(sent) == 1
+    assert a.check(sent.append, get, st, now=datetime(2026, 12, 7, 7, 5, tzinfo=KST)) is None and len(sent) == 1
+    # v3.17 장 시작 뒤엔 안 보낸다 — 08:59까지는 열려 있고 09:00부터 닫힌다
+    assert a.check(sent.append, get, {}, now=datetime(2026, 12, 7, 8, 59, tzinfo=KST)) == "2026-12-04"
+    assert a.check(sent.append, get, {}, now=datetime(2026, 12, 7, 9, 0, tzinfo=KST)) is None
 
 
 def test_routed_in_main():

@@ -1,6 +1,7 @@
 """v3.06 섹터 수급 아침 알림 — 스캐너 v5.413 GET /api/sector-flow(테마 바구니 18개 외국인·기관 순매수 금액 5·20일).
 사용자 2026-12-07 "업종별, 섹터별, 테마 흐름이 양호한지 수급을 체크하고싶어. 국장" → 받는 시각 "다음 날 아침 08:00"(선택지 답).
-보내는 창: 평일 08:00~11:59 KST, 5분마다 — 판 날짜마다 한 번(DATA_DIR/sector_flow_alert_state.json). 휴장일 아침엔 새 판이 없어 안 보낸다.
+v3.17 사용자 2026-12-16 "시간을 7시로 옮겨줘"(어제 종가까지의 수급이라 9시 넘어 오면 안 된다는 걱정) → 창 07:00~08:59.
+보내는 창: 평일 07:00~08:59 KST, 5분마다 — 판 날짜마다 한 번(DATA_DIR/sector_flow_alert_state.json). 휴장일 아침엔 새 판이 없어 안 보낸다.
 `수급` = 지금 판. 계산은 전부 스캐너 sector_flow.py — 여기는 받아서 보내기만. 표시 전용 · 측정 전.
 """
 from __future__ import annotations
@@ -46,7 +47,7 @@ def _save(st, path=None):
 
 def window_open(now=None):
     k = (now or datetime.now(ZoneInfo("UTC"))).astimezone(ZoneInfo("Asia/Seoul"))
-    return k.weekday() < 5 and 8 <= k.hour < 12
+    return k.weekday() < 5 and 7 <= k.hour < 9      # v3.17 07:00~08:59 — 장 시작(09:00) 뒤엔 보내지 않는다
 
 
 def eok(x):
