@@ -12,6 +12,8 @@ from zoneinfo import ZoneInfo
 
 import requests
 
+from autolink import stock_url
+
 ALIASES = ("수급", "섹터수급", "섹터 수급")
 TOP, BOTTOM = 5, 3
 _cfg = {"url": None, "headers": None}
@@ -56,10 +58,17 @@ def eok(x):
     return f"{sign}{a / 1e4:.1f}조" if a >= 1e4 else f"{sign}{a:,.0f}억"
 
 
-def _line(i, b):
+def _stocks(ms):
+    return " · ".join(f"<a href=\"{stock_url(m['ticker'])}\">{m['name']}</a> {eok(m['fo5'])}{'🤝' if m.get('both') else ''}" for m in ms)
+
+
+def _line(i, b, side="buy"):
+    """side = 그 섹터에서 보여 줄 대표 종목 쪽 — 들어오는 섹터는 사는 종목(buy), 빠지는 섹터는 파는 종목(sell). v3.16(스캐너 v5.453)"""
     good = " ✅" if b.get("good") else ""
-    return (f"{i}. <b>{b['name']}</b> {eok(b['fo5'])}{good}\n"
-            f"   외 {eok(b['f5'])} · 기 {eok(b['o5'])} · 20일 {eok(b['fo20'])} · 둘 다 순매수 {b['both5']}/{b['n_ok']}종목")
+    out = (f"{i}. <b>{b['name']}</b> {eok(b['fo5'])}{good}\n"
+           f"   외 {eok(b['f5'])} · 기 {eok(b['o5'])} · 20일 {eok(b['fo20'])} · 둘 다 순매수 {b['both5']}/{b['n_ok']}종목")
+    ms = b.get(side) or []
+    return out + (f"\n   {'▲' if side == 'buy' else '▼'} {_stocks(ms)}" if ms else "")
 
 
 def board_text(p, url=None):
@@ -73,9 +82,9 @@ def board_text(p, url=None):
            f"<b>들어오는 쪽</b> 상위 {TOP}"]
     out += [_line(i + 1, b) for i, b in enumerate(bs[:TOP])]
     out += ["", f"<b>빠지는 쪽</b> 하위 {BOTTOM}"]
-    out += [_line(len(bs) - BOTTOM + i + 1, b) for i, b in enumerate(bs[-BOTTOM:])]
+    out += [_line(len(bs) - BOTTOM + i + 1, b, "sell") for i, b in enumerate(bs[-BOTTOM:])]
     miss = [b["name"] for b in s.get("baskets") or [] if not b.get("n_ok")]
-    tail = "<i>표시 전용 · 측정 전 · 합계는 시총 큰 종목이 좌우해"
+    tail = "<i>▲ 그 섹터에서 외국인+기관이 5일간 가장 많이 산 종목 · ▼ 가장 많이 판 종목 · 🤝 둘 다 순매수 · 표시 전용 · 측정 전 · 합계는 시총 큰 종목이 좌우해"
     tail += f" · ⚠ 못 받은 섹터: {', '.join(miss)}" if miss else ""
     out += ["", tail + "</i>" + (f"\n{url}/leaders" if url else "")]
     return "\n".join(out)
