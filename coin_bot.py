@@ -34,14 +34,45 @@ def target_chat(env=None):
     return (env.get("COIN_CHAT_ID") or env.get("TELEGRAM_CHAT_ID") or "").strip() or None
 
 
-def send(tok, chat_id, message, post=None):
+# v3.28 Railway ↔ api.telegram.org 연결이 가끔 끊긴다(2026-12-12~18 로그: 코인봇 받기 하루 약 150번 중 실패,
+# 발송 실패 3번, 얼마냐봇 발송 실패 2번 — 12-16 14:23엔 두 봇이 같은 순간 실패해 경고까지 못 감).
+# 응답을 받기 전에 끊긴 것(연결 끊김·연결 실패·시간 초과)만 다시 보낸다. 텔레그램이 ok:false로 답한 건
+# 다시 보내도 같으니 재시도하지 않는다. 횟수·간격은 Claude 어림값(측정 근거 없음).
+RETRY_WAITS = (1.0, 3.0)
+_RETRY_EXC = (requests.exceptions.ConnectionError, requests.exceptions.Timeout)
+
+
+def post_retry(post, url, sleep=None, **kw):
+    """연결 단계에서 끊기면 RETRY_WAITS만큼 쉬고 다시. 끝까지 안 되면 마지막 예외를 그대로 올린다.
+    끊김이 텔레그램이 받은 뒤에 났으면 같은 메시지가 두 번 갈 수 있다(잃는 것보다 낫다고 판단)."""
+    import time
+    sleep = sleep or time.sleep
+    for i in range(len(RETRY_WAITS) + 1):
+        try:
+            return post(url, **kw)
+        except _RETRY_EXC:
+            if i == len(RETRY_WAITS):
+                raise
+            sleep(RETRY_WAITS[i])
+
+
+def short_err(e, tok=None):
+    """로그·경고용 짧은 이유. 예외 문자열에는 토큰이 든 URL이 섞일 수 있어 지운다."""
+    msg = f"{type(e).__name__}: {e}"
+    for t in (tok, token(), (os.environ.get("TELEGRAM_TOKEN") or "").strip()):
+        if t:
+            msg = msg.replace(t, "***")
+    return msg[:200]
+
+
+def send(tok, chat_id, message, post=None, sleep=None):
     """새 봇으로 보낸다. (성공 여부, 실패 이유). 텔레그램은 실패해도 HTTP 응답에 ok:false·description을 준다."""
     post = post or requests.post
     if not tok or not chat_id:
         return False, "토큰 또는 방 번호 없음"
     try:
-        r = post(f"https://api.telegram.org/bot{tok}/sendMessage",
-                 json={"chat_id": chat_id, "text": message, "parse_mode": "HTML"}, timeout=10)
+        r = post_retry(post, f"https://api.telegram.org/bot{tok}/sendMessage", sleep=sleep,
+                       json={"chat_id": chat_id, "text": message, "parse_mode": "HTML"}, timeout=10)
         try:
             body = r.json()
         except Exception:
@@ -50,10 +81,10 @@ def send(tok, chat_id, message, post=None):
             return True, ""
         return False, str(body.get("description") or f"HTTP {getattr(r, 'status_code', '?')}")
     except Exception as e:
-        return False, f"{type(e).__name__}: {e}"
+        return False, short_err(e, tok)
 
 
-def make_sender(send_telegram, env=None, post=None):
+def make_sender(send_telegram, env=None, post=None, sleep=None):
     """코인 알림 발송 함수. 새 봇 토큰이 없으면 None(→ 기존 얼마냐봇 경로)."""
     env = os.environ if env is None else env
     tok = token(env)
@@ -62,12 +93,14 @@ def make_sender(send_telegram, env=None, post=None):
     chat = target_chat(env)
 
     def _send(msg):
-        ok, why = send(tok, chat, msg, post=post)
+        ok, why = send(tok, chat, msg, post=post, sleep=sleep)
         if ok:
             return
         print(f"[코인봇] 발송 실패 — {why}")
-        send_telegram(f"⚠️ <b>새 코인봇 발송 실패</b>: {html.escape(why)}\n"
-                      f"(새 봇에서 시작을 눌렀는지, COIN_CHAT_ID가 맞는지 확인)\n\n{msg}")
+        net = why.startswith(("ConnectionError", "Timeout", "ReadTimeout", "ConnectTimeout"))
+        hint = ("(텔레그램 연결이 세 번 다 끊김 — 설정 문제 아님, 잠시 뒤 저절로 풀림)" if net
+                else "(새 봇에서 시작을 눌렀는지, COIN_CHAT_ID가 맞는지 확인)")
+        send_telegram(f"⚠️ <b>새 코인봇 발송 실패</b>: {html.escape(why)}\n{hint}\n\n{msg}")
     return _send
 
 
@@ -127,7 +160,7 @@ class Poller:
         try:
             ups = self.get(url, timeout=5).json().get("result", [])
         except Exception as e:
-            print(f"[코인봇] 받기 실패 — {e}")
+            print(f"[코인봇] 받기 실패 — {short_err(e, self.tok)}")
             return 0
         n = 0
         for u in ups:

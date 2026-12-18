@@ -588,10 +588,11 @@ def _send_telegram_raw(message, chat_id=None):
     text = autolink.autolink(message)
     payload = {"chat_id": cid, "text": text, "parse_mode": "HTML",
                "link_preview_options": {"is_disabled": True}}
+    import coin_bot   # v3.28 연결이 끊기면 다시 보냄(코인봇과 같은 규칙) · 로그에서 토큰 가림
     try:
-        requests.post(url, json=payload, timeout=10)
+        coin_bot.post_retry(requests.post, url, json=payload, timeout=10)
     except Exception as e:
-        print(f"[텔레그램 오류] {e}")
+        print(f"[텔레그램 오류] {coin_bot.short_err(e)}")
     log_board_symbols(text)
 
 

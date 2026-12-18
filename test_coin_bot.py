@@ -136,3 +136,81 @@ def test_poller_reply_error_is_reported_not_raised():
     post = FakePost()
     coin_bot.Poller("T", get=get, post=post).poll(reply=bad)
     assert post.calls[0][1]["text"].startswith("⚠️ 처리 중 오류: klines down")
+
+
+# ── v3.28 연결 끊김 재시도 ──────────────────────────────
+import requests as _rq
+
+
+def _reset():
+    return _rq.exceptions.ConnectionError("('Connection aborted.', ConnectionResetError(104, 'Connection reset by peer'))")
+
+
+class FlakyPost:
+    """처음 n번은 연결 끊김, 그 뒤엔 정상 응답."""
+    def __init__(self, fails, body=None):
+        self.fails, self.calls = fails, 0
+        self.body = body if body is not None else {"ok": True}
+
+    def __call__(self, url, json=None, timeout=None):
+        self.calls += 1
+        if self.calls <= self.fails:
+            raise _reset()
+        return Resp(self.body)
+
+
+def test_reset_then_success_is_retried_without_warning():
+    waits = []
+    post = FlakyPost(2)
+    sent, st = _old()
+    send = coin_bot.make_sender(st, env={"COIN_TELEGRAM_TOKEN": "T", "COIN_CHAT_ID": "7"}, post=post,
+                                sleep=waits.append)
+    send("m")
+    assert post.calls == 3 and sent == [] and waits == list(coin_bot.RETRY_WAITS)
+
+
+def test_reset_every_time_falls_back_with_network_hint():
+    post = FlakyPost(99)
+    sent, st = _old()
+    send = coin_bot.make_sender(st, env={"COIN_TELEGRAM_TOKEN": "T", "COIN_CHAT_ID": "7"}, post=post,
+                                sleep=lambda s: None)
+    send("m")
+    assert post.calls == len(coin_bot.RETRY_WAITS) + 1
+    msg = sent[0][0]
+    assert "설정 문제 아님" in msg and "시작을 눌렀는지" not in msg and msg.endswith("m")
+
+
+def test_telegram_refusal_is_not_retried():
+    post = FakePost({"ok": False, "description": "Bad Request: chat not found"})
+    sent, st = _old()
+    send = coin_bot.make_sender(st, env={"COIN_TELEGRAM_TOKEN": "T", "COIN_CHAT_ID": "7"}, post=post,
+                                sleep=lambda s: None)
+    send("m")
+    assert len(post.calls) == 1 and "시작을 눌렀는지" in sent[0][0]
+
+
+def test_error_text_hides_token():
+    e = _rq.exceptions.ConnectionError("HTTPSConnectionPool: /bot123:SECRET/getUpdates?timeout=0")
+    out = coin_bot.short_err(e, "123:SECRET")
+    assert "SECRET" not in out and "/bot***/getUpdates" in out
+
+
+def test_poller_failure_log_hides_token(capsys):
+    def get(url, timeout=None):
+        raise _rq.exceptions.ConnectionError(f"failed {url}")
+    coin_bot.Poller("999:TOPSECRET", get=get).poll()
+    assert "TOPSECRET" not in capsys.readouterr().out
+
+
+def test_main_send_uses_retry():
+    src = open("main.py", encoding="utf-8").read()
+    body = src.split("def _send_telegram_raw", 1)[1].split("\ndef ", 1)[0]
+    assert "coin_bot.post_retry(requests.post, url" in body and "requests.post(url" not in body
+    assert "coin_bot.short_err(e)" in body
+
+
+def test_send_failure_reason_hides_token():
+    def post(url, json=None, timeout=None):
+        raise _rq.exceptions.ConnectionError(f"Max retries exceeded with url: {url}")
+    ok, why = coin_bot.send("555:SENDSECRET", "7", "m", post=post, sleep=lambda s: None)
+    assert not ok and "SENDSECRET" not in why and "/bot***/sendMessage" in why
