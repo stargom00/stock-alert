@@ -723,6 +723,7 @@ MENU_MESSAGE = (
     "<code>주도</code> 주도 섹터 · 매일 루틴(시장→섹터→대장)\n"
     "<code>수급 종목명</code> 그 종목의 외국인·기관·개인 순매수 10일 + 5·20일 합 (코드도 됨)\n"
     "<code>수급</code> 섹터 수급(외국인+기관 순매수 5·20일) · 평일 아침 07:00 자동\n"
+    "<code>스캘핑</code> 최근 10분 걸린 종목 · <code>스캘핑 끄기</code> · <code>스캘핑 켜기</code> — 평일 장중 걸리면 바로 알림\n"
     "<code>린치</code> 피터린치 종목(기사 → 섹터 → 종목 깔때기 · 지금 위치 · 누적 성적) · 거래일 아침 08:05쯤 자동\n"
     "<code>새테마</code> 조용하던 테마에 돈이 처음 몰린 날 · 장중 잠정 알림 + 20:20 이후 확정 정리\n"
     "<code>동시호가</code> 장 마감 동시호가가 평소보다 터진 종목 · 평일 15:32 이후 자동\n"
@@ -879,6 +880,10 @@ def handle_message(text, chat_id):
     if text in ("120돌파", "120일선", "120일선돌파"):   # v3.08 120일선 돌파 장대양봉(스캐너 v5.416)
         import ma120_break_alert
         send_telegram(ma120_break_alert.on_demand(), chat_id)
+        return
+    if text.replace(" ", "") in ("스캘핑", "스캘핑끄기", "스캘핑켜기", "단타"):   # v3.30 스캘핑 실시간 알림
+        import scalp_alert
+        send_telegram(scalp_alert.command(text), chat_id)
         return
     if text in ("린치", "피터린치", "피터린치종목", "깔때기"):   # v3.29 피터린치 종목(스캐너 v5.476)
         import lynch_alert
@@ -3225,6 +3230,8 @@ import sector_flow_alert
 sector_flow_alert.register(schedule, evening_digest.MORNING.wrap(send_telegram, "flow"), SCANNER_URL, _SCANNER_HEADERS)   # v3.06 섹터 수급 아침 08:00(스캐너 v5.413)
 import lynch_alert
 lynch_alert.register(schedule, send_telegram, SCANNER_URL, _SCANNER_HEADERS)   # v3.29 피터린치 종목 아침 08:05~(스캐너 v5.476)
+import scalp_alert
+scalp_alert.register(schedule, send_telegram, SCANNER_URL, _SCANNER_HEADERS)   # v3.30 스캘핑 실시간(20초마다, 스캐너 v5.477)
 import quiet_burst_alert
 quiet_burst_alert.register(schedule, evening_digest.wrap(send_telegram, "money"), SCANNER_URL, _SCANNER_HEADERS)   # v3.07 조용하던 종목 거래대금 폭발(스캐너 v5.415)
 import theme_ignite_alert

@@ -1,0 +1,65 @@
+"""v3.30 스캘핑 실시간 알림 — 지난 신호 안 보냄 · 한 번만 · 10분 뒤 다시 · 끄기."""
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
+import scalp_alert as sa
+
+KST = ZoneInfo("Asia/Seoul")
+
+
+def H(code, name, first, last=None, count=1, h_ok=False):
+    return {"code": code, "ticker": f"{code}.KQ", "name": name, "first_at": first, "last_at": last or first, "count": count,
+            "px": 12340.0, "chg_pct": 5.2, "b_pct": 0.8, "g_x": 3.1, "value_eok": 85.0, "h_ok": h_ok}
+
+
+def P(hits, day="2026-12-22"):
+    return {"ok": True, "day": day, "hits": hits}
+
+
+def get_of(p):
+    class R:
+        def json(self):
+            return p
+    return lambda *a, **k: R()
+
+
+def at(h, m):
+    return datetime(2026, 12, 22, h, m, 30, tzinfo=KST)
+
+
+def test_fresh_only_and_once():
+    st, sent = {}, []
+    p = P([H("1", "새것", "0918"), H("2", "지난것", "0910")])
+    assert sa.check(sent.append, get_of(p), st, at(9, 19)) == 1
+    assert "새것" in sent[0] and "지난것" not in sent[0]
+    assert sa.check(sent.append, get_of(p), st, at(9, 19)) == 0       # 같은 판 다시 → 안 보냄
+    assert len(sent) == 1
+
+
+def test_again_after_10min():
+    st, sent = {}, []
+    sa.check(sent.append, get_of(P([H("1", "가", "0918")])), st, at(9, 18))
+    assert sa.check(sent.append, get_of(P([H("1", "가", "0918", "0925", 2)])), st, at(9, 25)) == 0   # 7분 → 안 보냄
+    assert sa.check(sent.append, get_of(P([H("1", "가", "0918", "0928", 3)])), st, at(9, 28)) == 1
+    assert "🔁3번째" in sent[-1]
+
+
+def test_other_day_window_and_off():
+    st, sent = {}, []
+    assert sa.check(sent.append, get_of(P([H("1", "가", "0918")], "2026-12-21")), st, at(9, 18)) == 0   # 어제 판
+    assert sa.check(sent.append, get_of(P([H("1", "가", "0840")])), st, at(8, 40)) == 0                # 장 전
+    st2 = {"off": True}
+    assert sa.check(sent.append, get_of(P([H("1", "가", "0918")])), st2, at(9, 18)) == 0
+    assert "켰어" in sa.command("스캘핑 켜기", state=st2) and st2["off"] is False
+    assert sa.check(sent.append, get_of(P([H("1", "가", "0918")])), st2, at(9, 18)) == 1
+    assert not sent[:-1]
+
+
+def test_line_text():
+    t = sa.text([H("1", "가", "0918", h_ok=True)], [], at(9, 18))
+    assert "12,340원" in t and "일 +5.2%" in t and "1분 +0.8%" in t and "3.1배" in t and "↗정배열" in t and "85억" in t
+
+
+def test_wired():
+    src = open("main.py", encoding="utf-8").read()
+    assert src.count("scalp_alert.register(") == 1 and src.count("scalp_alert.command(") == 1
