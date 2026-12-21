@@ -63,3 +63,27 @@ def test_line_text():
 def test_wired():
     src = open("main.py", encoding="utf-8").read()
     assert src.count("scalp_alert.register(") == 1 and src.count("scalp_alert.command(") == 1
+
+
+def test_dedicated_bot_and_fallback():
+    main = []
+    m = main.append
+    assert sa.make_sender(m, env={}) is m                                      # 토큰 없으면 얼마냐봇 그대로
+
+    class R:
+        def __init__(self, ok):
+            self.ok = ok
+
+        def json(self):
+            return {"ok": self.ok, "description": "Forbidden: bot can't initiate conversation"}
+    calls = []
+
+    def post_ok(url, **kw):
+        calls.append((url, kw["json"]["chat_id"]))
+        return R(True)
+    s = sa.make_sender(main.append, env={"SCALP_TELEGRAM_TOKEN": "T1", "TELEGRAM_CHAT_ID": "42"}, post=post_ok)
+    s("hi")
+    assert calls == [("https://api.telegram.org/botT1/sendMessage", "42")] and not main
+    s2 = sa.make_sender(main.append, env={"SCALP_TELEGRAM_TOKEN": "T1", "SCALP_CHAT_ID": "7"}, post=lambda url, **kw: R(False))
+    s2("hi")
+    assert len(main) == 1 and "스캘핑봇 발송 실패" in main[0] and main[0].endswith("hi")

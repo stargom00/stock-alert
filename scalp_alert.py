@@ -5,6 +5,10 @@
 - 걸린 1분봉 시각이 지금보다 FRESH_MIN분 넘게 지난 건 보내지 않는다(봇 재시작·지연 때 지난 신호가 몰려오지 않게) — 지나간 신호는 쓸모없다.
 - 같은 종목이 다시 걸리면 마지막 알림 뒤 AGAIN_MIN분 넘었을 때만 한 번 더(🔁).
 - `스캘핑 끄기` / `스캘핑 켜기` / `스캘핑`(최근 10분). 숫자 전부 AI 어림값. 표시·알림 전용 — 매수 신호 판정은 사용자.
+- v3.31 전용 봇(사용자 "알림봇에서 몇백개가 알림오면 너무 정신없을거같은데, 봇하나 만들까?"): Railway 변수 SCALP_TELEGRAM_TOKEN이
+  있으면 알림을 그 봇으로(방 = SCALP_CHAT_ID, 없으면 TELEGRAM_CHAT_ID — 1:1 대화 방 번호는 봇이 달라도 같다). 없으면 얼마냐봇으로.
+  새 봇 발송이 실패하면 버리지 않고 얼마냐봇으로 "⚠️ 스캘핑봇 발송 실패" 머리줄을 붙여 보낸다(코인봇 v2.91과 같은 규칙, 발송 함수 공유).
+  명령(스캘핑·끄기·켜기)은 얼마냐봇에 둔다 — 새 봇은 보내기만 한다.
 """
 from __future__ import annotations
 
@@ -152,8 +156,32 @@ def command(t, get=requests.get, state=None, now=None):
     return "\n".join([head, "<b>최근 10분</b>"] + [_line(h) for h in sorted(recent, key=lambda x: x["last_at"], reverse=True)])
 
 
+TOKEN_ENV = "SCALP_TELEGRAM_TOKEN"
+
+
+def make_sender(send_telegram, env=None, post=None, sleep=None):
+    """스캘핑 알림 발송 함수 — 전용 봇 토큰이 없으면 얼마냐봇(send_telegram) 그대로."""
+    import html
+    import coin_bot
+    env = os.environ if env is None else env
+    tok = (env.get(TOKEN_ENV) or "").strip()
+    if not tok:
+        return send_telegram
+    chat = (env.get("SCALP_CHAT_ID") or env.get("TELEGRAM_CHAT_ID") or "").strip() or None
+
+    def _send(msg):
+        ok, why = coin_bot.send(tok, chat, msg, post=post, sleep=sleep)
+        if ok:
+            return
+        print(f"[스캘핑봇] 발송 실패 — {why}", flush=True)
+        send_telegram(f"⚠️ <b>스캘핑봇 발송 실패</b>: {html.escape(why)}\n(새 봇에서 Start를 눌렀는지, 토큰이 맞는지 확인)\n\n{msg}")
+    return _send
+
+
 def register(sched, send, scanner_url, scanner_headers=None):
     _cfg["url"], _cfg["headers"] = scanner_url, scanner_headers
+    send = make_sender(send)
+    print(f"[스캘핑] 알림 → {'전용 봇' if send.__name__ == '_send' else '얼마냐봇'}", flush=True)
 
     def run():
         try:
