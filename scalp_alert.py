@@ -12,6 +12,7 @@
 """
 from __future__ import annotations
 
+import html
 import json
 import os
 from datetime import datetime
@@ -66,10 +67,20 @@ def _m(hhmm):
     return int(hhmm[:2]) * 60 + int(hhmm[2:4])
 
 
+def tag_text(h):
+    """v3.34 섹터 줄(스캐너 v5.487 tag) — "보안 · 자율주행 (IT서비스)". 스캐너가 아직 안 주면 빈 글."""
+    t = h.get("tag")
+    if not t:
+        return ""
+    th, ind = " · ".join(html.escape(x) for x in t.get("themes") or []), html.escape(t.get("industry") or "")
+    return f"{th} ({ind})" if th and ind else th or ind or "분류 없음"
+
+
 def _line(h):
     up = " ↗정배열" if h.get("h_ok") else ""
     g = f" · 1분 거래량 {h['g_x']:g}배" if h.get("g_x") is not None else ""
-    return (f"• <a href=\"{stock_url(h.get('ticker') or h['code'])}\">{h['name']}</a> {h['px']:,.0f}원 · 일 {h['chg_pct']:+.1f}% · "
+    sec = tag_text(h)
+    return (f"• <a href=\"{stock_url(h.get('ticker') or h['code'])}\">{h['name']}</a>{f" 🏷 <b>{sec}</b>" if sec else ""}\n   {h['px']:,.0f}원 · 일 {h['chg_pct']:+.1f}% · "
             f"1분 {h['b_pct']:+.1f}%{g} · 대금 {h.get('value_eok', 0):,.0f}억{up}")
 
 
@@ -155,7 +166,6 @@ TOKEN_ENV = "SCALP_TELEGRAM_TOKEN"
 
 def make_sender(send_telegram, env=None, post=None, sleep=None):
     """스캘핑 알림 발송 함수 — 전용 봇 토큰이 없으면 얼마냐봇(send_telegram) 그대로."""
-    import html
     import coin_bot
     env = os.environ if env is None else env
     tok = (env.get(TOKEN_ENV) or "").strip()

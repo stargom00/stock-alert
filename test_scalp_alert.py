@@ -108,3 +108,15 @@ def test_dedicated_bot_has_no_link_preview():
         return R()
     assert coin_bot.send("t", "1", "x", post=post, sleep=lambda s: None) == (True, "")
     assert seen[0]["link_preview_options"] == {"is_disabled": True}
+
+
+def test_sector_tag_in_both_alerts():
+    """v3.34 섹터 — 테마 (업종) / 하나만 / 분류 없음 / 옛 스캐너(없음)."""
+    import tomorrow_alert as ta
+    h = H("1", "가", "0918")
+    assert "🏷" not in sa._line(h)
+    h["tag"] = {"themes": ["보안", "AI<봇"], "industry": "IT서비스"}
+    assert "🏷 <b>보안 · AI&lt;봇 (IT서비스)</b>" in sa._line(h)
+    assert sa.tag_text({"tag": {"themes": [], "industry": "화장품"}}) == "화장품"
+    assert sa.tag_text({"tag": {"themes": [], "industry": None}}) == "분류 없음"
+    assert "🏷 로봇" in ta._line({"code": "1", "name": "가", "close": 100, "tag": {"themes": ["로봇"], "industry": None}})

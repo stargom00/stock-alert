@@ -15,6 +15,7 @@ from zoneinfo import ZoneInfo
 import requests
 
 from autolink import stock_url
+from scalp_alert import tag_text
 
 ALIASES = ("내일", "내일후보", "내일 후보")
 TOP = 10
@@ -63,8 +64,9 @@ def _line(h):
     star = "★ " if h.get("vol_ok") else ""
     sup = h.get("supply_pct")
     chg = h.get("chg_pct")
+    sec = tag_text(h)                # v3.34 섹터
     return (f"{star}<a href=\"{stock_url(h['code'])}\">{h['name']}</a> {_won(h.get('close'))}"
-            f"{'' if chg is None else f' ({chg:+.1f}%)'}\n"
+            f"{'' if chg is None else f' ({chg:+.1f}%)'}{f' 🏷 {sec}' if sec else ''}\n"
             f"   띠 {_won(h.get('res_c'))}~{_won(h.get('res'))} · 거래량 {h.get('vol_x', '-')}배"
             f"{'' if sup is None else f' · 위 매물 {sup}%'}")
 
