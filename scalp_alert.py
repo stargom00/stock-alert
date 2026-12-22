@@ -3,7 +3,7 @@
 가지고 있지않아도돼. 매매가 이미 끝났을거니까."
 - 평일 09:00~15:32 KST, 20초마다 조회(서버는 1분마다 전 종목을 훑는다 → 걸린 뒤 알림까지 대략 1~2분).
 - 걸린 1분봉 시각이 지금보다 FRESH_MIN분 넘게 지난 건 보내지 않는다(봇 재시작·지연 때 지난 신호가 몰려오지 않게) — 지나간 신호는 쓸모없다.
-- 같은 종목이 다시 걸리면 마지막 알림 뒤 AGAIN_MIN분 넘었을 때만 한 번 더(🔁).
+- 같은 종목은 **하루 한 번만**(v3.33, 사용자 2026-12-22 "같은 종목이 여러번 알람이 와 … 한번만 받으면될거같은데"). 예전엔 10분 뒤 또 걸리면 🔁로 다시 보냈다.
 - `스캘핑 끄기` / `스캘핑 켜기` / `스캘핑`(최근 10분). 숫자 전부 AI 어림값. 표시·알림 전용 — 매수 신호 판정은 사용자.
 - v3.31 전용 봇(사용자 "알림봇에서 몇백개가 알림오면 너무 정신없을거같은데, 봇하나 만들까?"): Railway 변수 SCALP_TELEGRAM_TOKEN이
   있으면 알림을 그 봇으로(방 = SCALP_CHAT_ID, 없으면 TELEGRAM_CHAT_ID — 1:1 대화 방 번호는 봇이 달라도 같다). 없으면 얼마냐봇으로.
@@ -22,7 +22,6 @@ import requests
 from autolink import stock_url
 
 FRESH_MIN = 3        # 걸린 지 이 분 안의 것만 보낸다
-AGAIN_MIN = 10       # 같은 종목 다시 알림 간격
 POLL_SEC = 20
 ALIASES = ("스캘핑", "스캘핑 끄기", "스캘핑 켜기", "스캘핑끄기", "스캘핑켜기", "단타")
 _cfg = {"url": None, "headers": None}
@@ -67,44 +66,39 @@ def _m(hhmm):
     return int(hhmm[:2]) * 60 + int(hhmm[2:4])
 
 
-def _line(h, again=False):
+def _line(h):
     up = " ↗정배열" if h.get("h_ok") else ""
     g = f" · 1분 거래량 {h['g_x']:g}배" if h.get("g_x") is not None else ""
-    rep = f" 🔁{h.get('count', 2)}번째" if again else ""
-    return (f"• <a href=\"{stock_url(h.get('ticker') or h['code'])}\">{h['name']}</a>{rep} {h['px']:,.0f}원 · 일 {h['chg_pct']:+.1f}% · "
+    return (f"• <a href=\"{stock_url(h.get('ticker') or h['code'])}\">{h['name']}</a> {h['px']:,.0f}원 · 일 {h['chg_pct']:+.1f}% · "
             f"1분 {h['b_pct']:+.1f}%{g} · 대금 {h.get('value_eok', 0):,.0f}억{up}")
 
 
 def pick(p, st, now=None):
-    """오늘 판에서 보낼 것 고르기 → (새로, 다시) 줄 목록. st는 그 자리에서 갱신된다."""
+    """오늘 판에서 보낼 것 고르기 → 오늘 아직 안 보낸 종목 목록. st는 그 자리에서 갱신된다."""
     k = _kst(now)
     today = k.strftime("%Y-%m-%d")
     if p.get("day") != today:
-        return [], []
+        return []
     if st.get("day") != today:
         st.clear()
         st.update(day=today, sent={}, off=st.get("off", False))
     nowm = k.hour * 60 + k.minute
-    new, again = [], []
+    new = []
     for h in sorted(p.get("hits") or [], key=lambda x: x.get("last_at") or ""):
         at = h.get("last_at") or h.get("first_at")
         if not at or nowm - _m(at) > FRESH_MIN:
             continue
-        prev = st["sent"].get(h["code"])
-        if prev is None:
-            new.append(h)
-        elif at != prev and _m(at) - _m(prev) >= AGAIN_MIN:
-            again.append(h)
-        else:
+        if h["code"] in st["sent"]:
             continue
+        new.append(h)
         st["sent"][h["code"]] = at
-    return new, again
+    return new
 
 
-def text(new, again, now=None):
+def text(new, now=None):
     k = _kst(now)
-    out = [f"⚡ <b>스캘핑 걸림</b> {k.strftime('%H:%M')} · {len(new) + len(again)}종목"]
-    out += [_line(h) for h in new] + [_line(h, True) for h in again]
+    out = [f"⚡ <b>스캘핑 걸림</b> {k.strftime('%H:%M')} · {len(new)}종목"]
+    out += [_line(h) for h in new]
     out.append("<i>1분 +0.5% · 1분 거래량 2배 · 일 +3% · 거래량 앞 3일 평균 1.5배 — 진입 판단은 직접 · 끄려면 '스캘핑 끄기'</i>")
     return "\n".join(out)
 
@@ -122,12 +116,12 @@ def check(send, get=requests.get, state=None, now=None):
     st = state if state is not None else (_mem if _mem else _mem.update(_load()) or _mem)
     if st.get("off"):
         return 0
-    new, again = pick(fetch(get), st, now)
-    if new or again:
-        send(text(new, again, now))
+    new = pick(fetch(get), st, now)
+    if new:
+        send(text(new, now))
         if state is None:
             _save(st)
-    return len(new) + len(again)
+    return len(new)
 
 
 def command(t, get=requests.get, state=None, now=None):
@@ -142,7 +136,7 @@ def command(t, get=requests.get, state=None, now=None):
         st["off"] = False
         if state is None:
             _save(st)
-        return "⚡ 스캘핑 실시간 알림 켰어 — 평일 09:00~15:30, 걸린 지 3분 안의 것만 바로 보내."
+        return "⚡ 스캘핑 실시간 알림 켰어 — 평일 09:00~15:30, 걸린 지 3분 안의 것만, 종목당 하루 한 번 바로 보내."
     try:
         p = fetch(get)
     except Exception as e:

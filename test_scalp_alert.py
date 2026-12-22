@@ -1,4 +1,4 @@
-"""v3.30 스캘핑 실시간 알림 — 지난 신호 안 보냄 · 한 번만 · 10분 뒤 다시 · 끄기."""
+"""v3.30 스캘핑 실시간 알림 — 지난 신호 안 보냄 · 종목당 하루 한 번 · 끄기."""
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
@@ -36,12 +36,15 @@ def test_fresh_only_and_once():
     assert len(sent) == 1
 
 
-def test_again_after_10min():
+def test_once_per_day_even_if_hit_again():
+    """v3.33 사용자 "한번만 받으면될거같은데" — 한참 뒤 또 걸려도 안 보내고, 다음 날엔 다시 보낸다."""
     st, sent = {}, []
     sa.check(sent.append, get_of(P([H("1", "가", "0918")])), st, at(9, 18))
     assert sa.check(sent.append, get_of(P([H("1", "가", "0918", "0925", 2)])), st, at(9, 25)) == 0   # 7분 → 안 보냄
-    assert sa.check(sent.append, get_of(P([H("1", "가", "0918", "0928", 3)])), st, at(9, 28)) == 1
-    assert "🔁3번째" in sent[-1]
+    assert sa.check(sent.append, get_of(P([H("1", "가", "0918", "1328", 9)])), st, at(13, 28)) == 0
+    assert len(sent) == 1
+    nxt = datetime(2026, 12, 23, 9, 18, 30, tzinfo=KST)
+    assert sa.check(sent.append, get_of(P([H("1", "가", "0918")], "2026-12-23")), st, nxt) == 1
 
 
 def test_other_day_window_and_off():
@@ -56,7 +59,7 @@ def test_other_day_window_and_off():
 
 
 def test_line_text():
-    t = sa.text([H("1", "가", "0918", h_ok=True)], [], at(9, 18))
+    t = sa.text([H("1", "가", "0918", h_ok=True)], at(9, 18))
     assert "12,340원" in t and "일 +5.2%" in t and "1분 +0.8%" in t and "3.1배" in t and "↗정배열" in t and "85억" in t
 
 
