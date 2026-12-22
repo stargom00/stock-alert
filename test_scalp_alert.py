@@ -87,3 +87,21 @@ def test_dedicated_bot_and_fallback():
     s2 = sa.make_sender(main.append, env={"SCALP_TELEGRAM_TOKEN": "T1", "SCALP_CHAT_ID": "7"}, post=lambda url, **kw: R(False))
     s2("hi")
     assert len(main) == 1 and "스캘핑봇 발송 실패" in main[0] and main[0].endswith("hi")
+
+
+def test_dedicated_bot_has_no_link_preview():
+    """2026-12-22 스캘핑봇 화면 — 종목 링크마다 TradingView 큰 그림이 붙어 알림이 묻혔다."""
+    import coin_bot
+    seen = []
+
+    class R:
+        status_code = 200
+
+        def json(self):
+            return {"ok": True}
+
+    def post(url, **kw):
+        seen.append(kw["json"])
+        return R()
+    assert coin_bot.send("t", "1", "x", post=post, sleep=lambda s: None) == (True, "")
+    assert seen[0]["link_preview_options"] == {"is_disabled": True}

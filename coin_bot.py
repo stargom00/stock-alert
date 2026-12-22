@@ -72,7 +72,8 @@ def send(tok, chat_id, message, post=None, sleep=None):
         return False, "토큰 또는 방 번호 없음"
     try:
         r = post_retry(post, f"https://api.telegram.org/bot{tok}/sendMessage", sleep=sleep,
-                       json={"chat_id": chat_id, "text": message, "parse_mode": "HTML"}, timeout=10)
+                       json={"chat_id": chat_id, "text": message, "parse_mode": "HTML",
+                             "link_preview_options": {"is_disabled": True}}, timeout=10)   # 얼마냐봇과 같게 — 링크마다 큰 그림이 붙지 않게(2026-12-22)
         try:
             body = r.json()
         except Exception:
