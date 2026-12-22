@@ -22,7 +22,7 @@ class R:
 def test_text_real_board():
     t = m.text(P)
     assert t.startswith("↩️ <b>눌림 추적</b> · 12-15 · 오늘 일 4종목")
-    assert "2번째 눌림 — 눌림 시작 · 0.382 닿음(62.7%) · 깊이 0.42 · 거래대금 33% · 꼭지 +19%" in t
+    assert "2번째 눌림 — 눌림 시작 · 0.382 닿음 · 깊이 0.42 · 거래대금 33% · 꼭지 +19%" in t
     assert "1번째 눌림 — 0.382 닿음(62.7%) · 깊이 0.47 · 거래대금 85% · 꼭지 +137.1%" in t
     assert "1번째 눌림 — ✅ 전고점 돌파" in t and "매수 신호 아님" in t and "⚠" not in t
     assert m.ev_text(0.5, P["again"]) == "0.5 닿음(52.8%)" and m.ev_text(0.618, P["again"]) == "0.618 닿음(41.7%)"

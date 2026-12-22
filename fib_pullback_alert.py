@@ -21,7 +21,7 @@ KST = ZoneInfo("Asia/Seoul")
 SHOW = 10               # 한 번에 보이는 종목 수(내 종목 먼저)
 _cfg = {"url": None, "headers": None}
 ALIASES = ("눌림", "눌림추적", "돌려차기")
-TAIL = "<i>급등(20일 안 +50%) 뒤 꼭지에서 25% 넘게 되돌린 종목 · 종가 기준 · % = 과거 그 깊이에 닿은 뒤 전고점을 다시 넘은 비율(살아남은 종목만) · 매수 신호 아님</i>"
+TAIL = "<i>급등(20일 안 +50%) 뒤 꼭지에서 25% 넘게 되돌린 종목 · 종가 기준 · (%) = 과거 1번째 눌림이 그 깊이에 닿은 뒤 전고점을 다시 넘은 비율(살아남은 종목만 · 2번째부터는 잰 적 없음) · 매수 신호 아님</i>"
 
 
 def state_path():
@@ -60,6 +60,7 @@ def ev_text(t, again):
 
 
 def line(r, again):
+    again = again if r["leg"] == 1 else None         # v3.36 비율은 첫 눌림만 잰 값(스캐너 AGAIN) — 2번째부터는 붙이지 않는다(사용자 2026-12-22 "응")
     evs = " · ".join(ev_text(t, again) for t in r.get("today") or [])
     head = f"• {'⭐ ' if r.get('mine') else ''}<a href=\"{stock_url(r['ticker'])}\">{r['name']}</a> {r['leg']}번째 눌림"
     if r.get("stage") == "눌림":
