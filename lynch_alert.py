@@ -1,4 +1,6 @@
-"""v3.29 피터린치 종목 아침 알림 — 스캐너 v5.476 GET /api/lynch(기사 → 섹터 → 종목 깔때기 기록 + 지금 위치 + D1·D5 성적).
+"""v3.37(2026-12-23 사용자 "매일 기사랑 연결지은 생각을 알려줘 … 페이지를 만들어서 매일 내가 체크"): think가 있는 기사는 앞에, 연결 생각 한 줄과
+반대로 읽은 한 줄을 붙인다(글 전체와 읽음 체크는 스캐너 v5.499 /lynch).
+v3.29 피터린치 종목 아침 알림 — 스캐너 v5.476 GET /api/lynch(기사 → 섹터 → 종목 깔때기 기록 + 지금 위치 + D1·D5 성적).
 사용자 2026-12-21 "추려진 종목을 알림봇으로 아침에 알려줘".
 기록은 예약 작업(Claude)이 거래일 아침 07:47 KST쯤 커밋한다 → 보내는 창: 평일 08:05~08:59 KST, 5분마다 — 오늘 기록이 생기면 하루 한 번
 (DATA_DIR/lynch_alert_state.json). 오늘 기록이 없으면 안 보낸다(휴장일·훈련 실패). 명령 `린치` = 지금 판(가장 최근 기록 날).
@@ -6,6 +8,7 @@
 """
 from __future__ import annotations
 
+import html
 import json
 import os
 from datetime import datetime
@@ -71,11 +74,20 @@ def board_text(p, day, url=None):
     if not recs:
         return f"🔎 피터린치 종목 — {day[5:]} 기록이 아직 없어."
     out = [f"🔎 <b>피터린치 종목</b> · {day[5:]} 기사 {len(recs)}건 → 종목 {sum(len(r['picks']) for r in recs)}개", ""]
-    for i, r in enumerate(sorted(recs, key=lambda x: x["id"])):
+    n = sum(1 for r in recs if r.get("think"))
+    if n:
+        out[0] = f"📰 <b>기사 연결</b> · {day[5:]} 읽을 생각 {n}개 (기사 {len(recs)}건, 종목 {sum(len(r['picks']) for r in recs)}개)"
+        if url:
+            out.insert(1, f"읽고 체크하기 {url}/lynch")
+    for i, r in enumerate(sorted(recs, key=lambda x: (not x.get("think"), x["id"]))):
         a = r.get("article") or {}
         fun = r.get("funnel") or []
         out.append(f"{i + 1}. <b>{a.get('title', '')}</b> <i>{a.get('source', '')}</i>")
-        out.append(f"   {' › '.join(fun[-2:])}")
+        t = r.get("think")
+        if t:
+            out += [f"   💡 {html.escape(str(t.get('one') or ''))}", f"   ↔️ {html.escape(str(t.get('counter') or ''))}"]
+        else:
+            out.append(f"   {' › '.join(fun[-2:])}")
         out += [_pick(x) for x in r["picks"]]
     s = p.get("summary") or {}
     d1, d5 = _agg(s.get("d1")), _agg(s.get("d5"))

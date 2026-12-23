@@ -59,6 +59,15 @@ def test_on_demand_latest_day():
     assert "12-22" in t and "https://x/lynch" in t
 
 
+def test_think_first_with_counter():
+    p = _p()
+    p["records"][0]["think"] = {"one": "다시 쓰면 <자주> 쏜다", "counter": "덜 만들 수도 있다"}
+    t = la.board_text(p, "2026-12-22", "https://x")
+    assert "읽을 생각 1개" in t.splitlines()[0] and "https://x/lynch" in t.splitlines()[1]
+    assert t.index("기사B") < t.index("기사A")                              # 생각이 있는 기사가 앞
+    assert "💡 다시 쓰면 &lt;자주&gt; 쏜다" in t and "↔️ 덜 만들 수도 있다" in t and "세부 › 끝층" not in t and "b › c" in t
+
+
 def test_wired():
     src = open("main.py", encoding="utf-8").read()
     assert src.count("lynch_alert.register(") == 1 and src.count("lynch_alert.on_demand()") == 1
