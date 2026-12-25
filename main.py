@@ -694,6 +694,7 @@ HELP_MESSAGE = (
     "• 📊 일봉 RSI 30 아래·70 위 진입(장중 잠정 · 20:20 종가 점검) — <code>RSI</code> 현황 · <code>RSI추가 티커</code> · <code>RSI삭제 티커</code> (v3.04)\n"
     "• 📈 국내 전체 120·240일선 돌파 — 14:46 장중(잠정) · 20:20 마감 (v2.59) · 지금 받기 <code>이평전체</code> / <code>이평장중</code> (v2.64)\n"
     "• 📚 매일 훈련 알림(오늘 할 일 + 훈련 홈) — <code>훈련</code> · <code>훈련시간 09:30</code> · <code>훈련시간 10:00 한국</code> · <code>훈련끄기</code> (v2.60)\n"
+    "• 📐 시작된 섹터의 눌림 — 장중 0.382·0.5·0.618에 닿으면 바로(잠정) · 저녁 정리에 종가 확정 — <code>섹터눌림</code> (v3.38)\n"
     "• 🌅 아침 준비 07:06 한 통(매크로·섹터 수급·관찰 종목·일정·시세) · 🌆 마감 전 14:51 · 📋 장 마감 정리 20:42~21:00 (v3.25)\n"
     "※ 알림 종목 변경은 Railway의 Variables에서\n"
     "  (ALERTS, MORNING_TICKERS)\n\n"
@@ -717,6 +718,7 @@ MENU_MESSAGE = (
     "<code>삼성전자</code> · <code>AAPL</code> 현재가\n"
     "<code>AAPL 등락</code> · <code>AAPL 52주</code>\n"
     "<code>거래대금</code> 시장 거래대금\n"
+    "<code>섹터눌림</code> 시작된 섹터에서 지금 눌린 종목\n"
     "<code>덜빠진</code> 지수 하락 때 덜 빠진 종목\n"
     "<code>테마</code> 테마 바구니 점화 현황\n"
     "<code>거래대금</code> 거래대금 상위 10 · 순위 변화\n"
@@ -901,6 +903,9 @@ def handle_message(text, chat_id):
         return
     if text in fib_pullback_alert.ALIASES:   # v3.25 눌림 추적(스캐너 v5.460)
         send_telegram(fib_pullback_alert.on_demand(), chat_id)
+        return
+    if text in sector_pullback_alert.ALIASES:   # v3.38 시작된 섹터의 눌림(스캐너 v5.507)
+        send_telegram(sector_pullback_alert.on_demand(), chat_id)
         return
     if text in ("대금폭발", "조용한대금", "거래대금폭발"):   # v3.07 조용하던 종목 거래대금 폭발(스캐너 v5.415)
         import quiet_burst_alert
@@ -3254,6 +3259,8 @@ import close_auction_alert
 close_auction_alert.register(schedule, send_telegram, SCANNER_URL, _SCANNER_HEADERS)   # v3.13 장 마감 동시호가(스캐너 v5.448)
 import fib_pullback_alert
 fib_pullback_alert.register(schedule, evening_digest.EVENING.wrap(send_telegram, "pullback"), SCANNER_URL, _SCANNER_HEADERS)   # v3.25 눌림 추적(스캐너 v5.460)
+import sector_pullback_alert
+sector_pullback_alert.register(schedule, evening_digest.EVENING.wrap(send_telegram, "sectorpull"), SCANNER_URL, _SCANNER_HEADERS)   # v3.38 시작된 섹터의 눌림: 장중 바로 · 저녁 정리(스캐너 v5.507)
 import ma120_break_alert
 ma120_break_alert.register(schedule, evening_digest.wrap(send_telegram, "ma120"), SCANNER_URL, _SCANNER_HEADERS)   # v3.08 120일선 돌파 장대양봉(스캐너 v5.416)
 import watch_notes

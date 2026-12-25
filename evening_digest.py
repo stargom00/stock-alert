@@ -13,7 +13,7 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 KST = ZoneInfo("Asia/Seoul")
-ORDER = ("theme", "money", "pullback", "ma120", "macross", "rsi", "turnover", "leaders", "mine")
+ORDER = ("theme", "money", "sectorpull", "pullback", "ma120", "macross", "rsi", "turnover", "leaders", "mine")
 BUFFER_FROM, FLUSH_FROM, FLUSH_HARD = (20, 15), (20, 42), (21, 0)
 MAX_LEN = 3800           # 텔레그램 한 메시지 4096자 — 넘으면 칸 경계에서 나눠 보낸다
 
