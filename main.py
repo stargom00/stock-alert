@@ -1183,9 +1183,9 @@ FLASH_MAX_GAP_MIN = 5    # 직전 관측과 이 이상 벌어지면 "2분 폴링
 
 
 def check_positions():
-    """진입중 포지션의 R 진행률 감시 (v2.1) — 2분마다.
-    +2R: 절반 익절 + 손절 본전 이동 안내 / +3R 이상: 마일스톤 / 손절가 터치: 실행 알림.
-    각 이벤트는 포지션당 1회만.
+    """보유 종목(v3.39부터 새 매매일지의 안 판 기록) 손절·R·급락 감시 — 2분마다.
+    손절·+2R·+3R 이상의 판정과 문구는 position_alerts.py(손절은 하루 한 번, R은 한 번씩).
+    
     v2.12: 폴링 주기(2분) 사이 -5% 이상 급락하면 별도 급락 알림(반복 쿨다운 10분).
     R마일스톤과 달리 "짧은 시간 급변"이 신호라 며칠에 걸친 하락과는 구분해야 해서
     직전 폴링 가격(_pos_last_price)과만 비교한다 — entry/stop 대비가 아님."""
@@ -1199,12 +1199,12 @@ def check_positions():
         return
     if not positions:
         return
-    print(f"[{now}] 포지션 R 감시: {len(positions)}종목")
+    print(f"[{now}] 보유 감시(매매일지): {len(positions)}종목")
     for p in positions:
         pid = p.get("id")
-        entry, stop = p.get("entry"), p.get("stop")
+        entry = p.get("entry")
         ticker = p.get("ticker")
-        if not pid or not ticker or not entry or not stop or stop >= entry:
+        if not pid or not ticker or not entry:      # v3.39 손절을 안 적었거나 매수가 위로 올린 종목도 본다
             continue
         # v2.15: 장외면 스킵 — 급락 감지가 "직전 폴링 대비" 비교라 장외
         # 고정가를 반복 비교하면 무의미하고, 폴링 재개 시점(개장 직후) 가격
@@ -1222,7 +1222,7 @@ def check_positions():
         rec = _pos_fired.setdefault(pid, {"date": today, "ticker": ticker, "stages": set()})
         rec["date"] = today   # 관측될 때마다 갱신 — 아래 정리(살아있는 목록에 없으면 삭제)의 근거
         fired = rec["stages"]
-        r_now = (price - entry) / (entry - stop)
+        r_now = position_alerts.r_of(p, price)      # v3.39 처음 적은 손절 기준, 손절이 없으면 None
 
         # 🔻 급락 감지 (v2.12): 직전 폴링(2분 전) 대비 -5% 이상 하락.
         # v2.15: 직전 관측이 FLASH_MAX_GAP_MIN(5분)보다 오래됐으면(장 마감 공백,
@@ -1246,62 +1246,20 @@ def check_positions():
                         "",
                         f"종목: <b>{name}</b> ({ticker})",
                         f"{format_price(prev_price, cur)} → <b>{format_price(price, cur)}</b> ({round(drop_pct, 1)}%, 2분 폴링 기준)",
-                        f"현재 {round(r_now, 2)}R",
+                        f"평균 매수가 대비 {(price / entry - 1) * 100:+.1f}%" + (f" · {r_now:+.1f}R" if r_now is not None else ""),
                         "",
                         "뉴스/공시 확인 후 대응하세요. 셋업 붕괴면 손절가 전이라도 이탈 검토.",
                     ]))
                     print(f"  🔻 {name} 급락 {round(drop_pct, 1)}% ({prev_price}→{price})")
 
-        # 🛑 손절가 터치
-        if price <= stop and "stop" not in fired:
-            fired.add("stop")
+        # 🛑 손절 · 💰 +2R · 🏔 그 이상 (v3.39 position_alerts — 판정과 문구)
+        hit = position_alerts.due(p, price, fired, today)
+        if hit:
+            key, kind = hit
+            fired.add(key)
             _save_sent_log()   # v2.28
-            send_telegram("\n".join([
-                "🛑 <b>손절가 도달 — 실행하세요</b>",
-                "",
-                f"종목: <b>{name}</b> ({ticker})",
-                f"현재가: <b>{format_price(price, cur)}</b> ≤ 손절 {format_price(stop, cur)}",
-                f"현재 {round(r_now, 2)}R",
-                "",
-                "규칙: -1R = 손절. 협상 없음. 종료 사유 기록까지가 시스템.",
-            ]))
-            print(f"  🛑 {name} 손절 도달 {price} <= {stop}")
-            continue
-
-        # 💰 +2R: 절반 익절 + 본전 이동
-        if r_now >= 2 and "2R" not in fired:
-            fired.add("2R")
-            _save_sent_log()   # v2.28
-            send_telegram("\n".join([
-                "💰 <b>+2R 도달 — 절반 익절 + 손절 본전 이동</b>",
-                "",
-                f"종목: <b>{name}</b> ({ticker})",
-                f"현재가: <b>{format_price(price, cur)}</b> (진입 {format_price(entry, cur)})",
-                f"진행: <b>+{round(r_now, 2)}R</b>",
-                "",
-                "① 절반 익절 → 시스템 월급 확정",
-                "② 나머지 손절을 진입가로 이동 → 프리 트레이드",
-                "③ 이후 10/21일선 트레일링 — 러너는 조급하게 걷지 않기",
-                "실행 후 일지에 부분청산 기록하세요.",
-            ]))
-            print(f"  💰 {name} +2R 도달 ({round(r_now, 2)}R)")
-            continue
-
-        # 🏔 +3R 이상 마일스톤 (각 1회)
-        if r_now >= 3:
-            ms = f"{int(r_now)}R"
-            if ms not in fired:
-                fired.add(ms)
-                _save_sent_log()   # v2.28
-                send_telegram("\n".join([
-                    f"🏔 <b>+{int(r_now)}R 마일스톤</b> — 러너가 달리는 중",
-                    "",
-                    f"종목: <b>{name}</b> ({ticker})",
-                    f"현재가: <b>{format_price(price, cur)}</b> · <b>+{round(r_now, 2)}R</b>",
-                    "",
-                    "행동: 없음. 10/21일선 종가 이탈 전까지 보유.",
-                ]))
-                print(f"  🏔 {name} +{int(r_now)}R")
+            send_telegram(position_alerts.text(kind, {**p, "name": f"{name} ({ticker})"}, price, lambda v: format_price(v, cur)))
+            print(f"  [보유알림] {name} {key} {price}")
 
     # v2.28(사용자 지시 [1] "하루 지나면 정리"): 날짜 경과 대신 "지금 살아있는
     # 목록에 없음"을 기준으로 정리 — pid는 저널 id(생성 시각 기반)라 재사용
@@ -1457,57 +1415,16 @@ def check_market_gate():
 
 
 def weekly_report():
-    """주간 리포트 (v2.2) — 일요일 09:00 KST.
-    주말 루틴의 자동화: 주간 R·승패·충동 카운트·진입중 포지션."""
+    """주간 리포트 — 일요일 09:00 KST. v3.39부터 새 매매일지(/diary) 요약(스캐너 v5.512 /api/diary/week)."""
+    start, end = position_alerts.week_range(datetime.now(KST).date())
     try:
-        res = requests.get(f"{SCANNER_URL}/api/journal", timeout=30, headers=_SCANNER_HEADERS)
-        rows = res.json()
-        if isinstance(rows, dict):
-            rows = rows.get("journal", rows.get("rows", []))
+        w = requests.get(f"{SCANNER_URL}/api/diary/week", params={"start": start, "end": end}, timeout=30, headers=_SCANNER_HEADERS).json()
+        if not w.get("ok"):
+            raise RuntimeError(w.get("error") or w)
     except Exception as e:
         print(f"[주간리포트] 일지 조회 실패: {e}")
         return
-    from datetime import timedelta
-    now = datetime.now(KST)
-    week_start = (now - timedelta(days=now.weekday() + 7)).strftime("%Y-%m-%d")  # 지난 월요일
-    week_end = (now - timedelta(days=1)).strftime("%Y-%m-%d")                    # 어제(토)
-    wins = losses = impulse = 0
-    r_sum = 0.0
-    open_pos = []
-    for r in rows if isinstance(rows, list) else []:
-        status = r.get("status") or "entered"
-        if status == "entered" and r.get("result_r") == "":
-            open_pos.append(r.get("name") or r.get("ticker") or "?")
-            continue
-        if (r.get("category") or "추세추종") == "관찰":
-            continue
-        d = r.get("closed_date") or r.get("last_checked") or r.get("date") or ""
-        if not (week_start <= d <= week_end):
-            continue
-        try:
-            rv = float(r.get("result_r"))
-        except (TypeError, ValueError):
-            continue
-        r_sum += rv
-        wins += rv > 0
-        losses += rv < 0
-        reason = (r.get("exit_reason") or r.get("closed_reason") or "")
-        impulse += "충동" in str(reason)
-    total = wins + losses
-    lines = [
-        "📊 <b>주간 리포트</b>",
-        f"{week_start} ~ {week_end}",
-        "",
-        f"종료 매매: {total}건 (승 {wins} / 패 {losses})",
-        f"주간 합계: <b>{'+' if r_sum > 0 else ''}{round(r_sum, 2)}R</b>",
-        f"충동 청산: {impulse}건" + (" ⚠️" if impulse else " ✅"),
-        f"진입중: {len(open_pos)}종목" + (f" ({', '.join(open_pos[:5])})" if open_pos else ""),
-        "",
-        "주말 루틴: 섹터 탭 주도업종 확인 · 관찰 리스트 정리 · CSV 백업",
-    ]
-    if total == 0:
-        lines.insert(4, "(이번 주 종료 매매 없음 — 🔴 게이트면 그게 정상)")
-    send_telegram("\n".join(lines))
+    send_telegram(position_alerts.week_text(w, f"{SCANNER_URL}/diary"))
     print("[주간리포트] 발송")
 
 
@@ -3259,6 +3176,7 @@ import close_auction_alert
 close_auction_alert.register(schedule, send_telegram, SCANNER_URL, _SCANNER_HEADERS)   # v3.13 장 마감 동시호가(스캐너 v5.448)
 import fib_pullback_alert
 fib_pullback_alert.register(schedule, evening_digest.EVENING.wrap(send_telegram, "pullback"), SCANNER_URL, _SCANNER_HEADERS)   # v3.25 눌림 추적(스캐너 v5.460)
+import position_alerts   # v3.39 보유 종목 손절·R 알림 판정과 주간 리포트(새 매매일지)
 import sector_pullback_alert
 sector_pullback_alert.register(schedule, evening_digest.EVENING.wrap(send_telegram, "sectorpull"), SCANNER_URL, _SCANNER_HEADERS)   # v3.38 시작된 섹터의 눌림: 장중 바로 · 저녁 정리(스캐너 v5.507)
 import ma120_break_alert
