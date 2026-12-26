@@ -68,3 +68,11 @@ def test_routed_in_main():
     src = open(os.path.join(HERE, "main.py"), encoding="utf-8").read()
     assert src.count("leaders_alert.on_demand()") == 1 and src.count("leaders_alert.register(") == 1
     assert "<code>주도</code>" in src
+
+
+def test_comeback_is_not_new():
+    """v3.40 — 쉬었다 돌아온 섹터에 🆕를 붙이지 않는다."""
+    s = copy.deepcopy(SNAP)
+    s["baskets"][0].update(lead_days=1, lead_prev={"days": 6, "rest": 3, "last": "2026-12-18"})
+    t = la.board_text({"ok": True, "snapshot": s})
+    assert "<b>로봇</b> 100점 · 다시 1일째(앞서 6일 주도, 3일 쉼)" in t and "새로 상위 5: 화장품" in t

@@ -71,13 +71,14 @@ def board_text(p, url=None):
     lead = [b for b in s.get("baskets") or [] if b.get("rank") and b["rank"] <= SHOW]
     for b in lead:
         days = b.get("lead_days") or 1
-        tag = "🆕" if days == 1 else f"{days}일째"
+        pv = b.get("lead_prev")      # v3.40 쉬었다 돌아온 섹터(스캐너 v5.517) — 처음 뜬 🆕와 구분
+        tag = f"다시 {days}일째(앞서 {pv['days']}일 주도, {pv['rest']}일 쉼)" if pv else "🆕" if days == 1 else f"{days}일째"
         top = f" · 대금상위 {b['top20']}" if b.get("top20") else ""
         out.append(f"{b['rank']}. <b>{b['name']}</b> {b['score']:.0f}점 · {tag} · 5일 {_pct(b['ret5'])} · 20일 {_pct(b['ret20'])}{top}")
         ls = b.get("leaders") or []
         if ls:
             out.append("   대장 " + ", ".join(f"{_link(l['ticker'], l['name'])}{'(RS ' + str(l['rs']) + ')' if l.get('rs') is not None else ''}" for l in ls[:2]))
-    news = [b["name"] for b in lead if (b.get("lead_days") or 1) == 1]
+    news = [b["name"] for b in lead if (b.get("lead_days") or 1) == 1 and not b.get("lead_prev")]
     out += ["", "<b>③ 오늘 할 일</b>",
             "• 시장이 '쉬기'면 새 매수 없이 관심 목록만" if (s.get("verdict") or "").startswith("쉬기") else "• 며칠째 상위인 섹터부터 본다",
             "• 대장이 돌파·눌림목 탭에 떴나 확인 — 안 떴으면 기다리기",
