@@ -31,6 +31,9 @@ def test_menu_commands_are_routed():
     handled |= set(held_cmd.LIST) | set(held_cmd.DEL)
     import sector_pullback_alert                 # v3.38 낱말은 ALIASES에(main.py가 그 상수로 가르는지는 test_sector_pullback_alert가 본다)
     handled |= set(sector_pullback_alert.ALIASES)
+    import january_alert                         # v3.41
+    assert "if text in january_alert.ALIASES:" in open(os.path.join(os.path.dirname(__file__), "main.py"), encoding="utf-8").read()
+    handled |= set(january_alert.ALIASES)
     # 종목·코인 이름은 일반 조회 경로(첫 단어 = 종목, 둘째 = 등락/52주), 훈련 명령은 training.handle로 간다
     lookup = {"삼성전자", "AAPL", "BTC"}
     training = open(os.path.join(os.path.dirname(__file__), "training.py"), encoding="utf-8").read()

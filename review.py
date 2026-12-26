@@ -148,7 +148,15 @@ def weekly_text(get_price, scanner_url, headers, get=None, now=None, rows=None):
             buys.append((it, buy_track.pct_of(close, it["buy"]) if close else None))
     except Exception as e:
         errors.append(f"매수 추적을 못 읽었어: {e}")
-    return build_text(week_rows(rows if rows is not None else load_log(), today), today, lines, baskets, buys, errors)
+    jan = []
+    try:                                       # v3.41 1월 추적(스캐너 v5.519)
+        import january_alert
+        jan = january_alert.review_block(scanner_url, headers, get, today)
+    except Exception as e:
+        errors.append(f"1월 추적을 못 읽었어: {e}")
+    t = build_text(week_rows(rows if rows is not None else load_log(), today), today, lines, baskets, buys, errors)
+    mark = "\n\n✍ <b>이번 주에 할 일</b>"
+    return t.replace(mark, "\n" + "\n".join(jan) + mark, 1) if jan else t
 
 
 def register(sched, get_price, send, scanner_url, headers):

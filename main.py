@@ -737,6 +737,7 @@ MENU_MESSAGE = (
     "<code>매수추적</code> 내 매수 종목 6개월 추적 현황\n"
     "<code>매수추적 이름 티커 매수가</code> · <code>매수추적삭제 티커</code>\n"
     "<code>주간리뷰</code> 이번 주 선·테마·매수 추적 정리\n"
+    "<code>1월</code> 1월 섹터 순위·지수 조건 추적 (v3.41)\n"
     "<code>ATR 바이넥스 6861 6600</code> 하루 흔들림·손절 점검\n\n"
     "<b>🪙 코인</b>\n"
     "<code>BTC</code> 현재가 · <code>상황</code> 상황판\n"
@@ -831,6 +832,9 @@ def handle_message(text, chat_id):
     if text in ("이평전체", "이평 전체", "이평장중", "이평마감", "이평 마감"):   # v2.87 이평마감 = 이평전체   # v2.64 국내 전체 120·240 돌파 지금 다시 받기
         import ma_cross
         send_telegram(ma_cross.on_demand(SCANNER_URL, _SCANNER_HEADERS, "intraday" if text == "이평장중" else "close"), chat_id)
+        return
+    if text in january_alert.ALIASES:        # v3.41 1월 추적(스캐너 v5.519)
+        send_telegram(january_alert.text(SCANNER_URL, _SCANNER_HEADERS), chat_id)
         return
     if text in ("주간리뷰", "주간 리뷰", "토요리뷰", "리뷰"):   # v2.95 토요일 주간 리뷰를 지금 다시
         import review
@@ -3156,6 +3160,7 @@ import theme_ignite
 theme_ignite.register(schedule, send_telegram, SCANNER_URL, _SCANNER_HEADERS, alerts=False)   # v3.25 알림 꺼짐(새로 뜬 테마 v3.14가 내 바구니까지 본다 — 명령 `테마`는 그대로) · v2.92 테마 점화(스캐너 v5.393 테마 바구니)
 import turnover_alert
 turnover_alert.register(schedule, evening_digest.wrap(send_telegram, "turnover", evening_digest.short_turnover), SCANNER_URL, _SCANNER_HEADERS)   # v2.97 거래대금 상위 10(스캐너 v5.403)
+import january_alert
 import leaders_alert
 leaders_alert.register(schedule, evening_digest.wrap(send_telegram, "leaders", evening_digest.short_leaders), SCANNER_URL, _SCANNER_HEADERS)   # v2.98 주도 섹터 · 매일 루틴(스캐너 v5.406)
 import sector_flow_alert

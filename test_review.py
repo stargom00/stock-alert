@@ -87,7 +87,7 @@ def test_weekly_text_survives_one_source_failing(data_dir):
             raise OSError("연결 실패")
         return _Resp({"ok": True, "baskets": [_basket("엔터", 6.2)]})
     t = review.weekly_text(lambda tk: {"price": 1087.0}, "http://scanner", {}, get, datetime(2026, 11, 21, 9, 5, tzinfo=KST), _rows())
-    assert calls == ["track-lines", "theme-baskets"]
+    assert calls == ["track-lines", "theme-baskets", "january"]
     assert "⚠ 추적 장부를 못 읽었어" in t and "강한 순: 엔터 +6.2%" in t and "지금: 아남전자 +8.7%" in t and "하이브" in t
 
 
