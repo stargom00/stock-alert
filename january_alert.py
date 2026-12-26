@@ -18,8 +18,7 @@ def lines(p) -> list:
         return ["· 아직 첫 기록 전이야"]
     out = []
     for c in p.get("conditions") or []:
-        m = c.get("m")
-        out.append(f"· {c['name']} {m['now']:.2f}%p ({m['base_day'][5:]}보다 {m['bp']:+.0f}bp) {_ST.get(c['state'], '')}" if m else f"· {c['name']} — 자료 못 받음")
+        out.append(f"· {c['name']} {c['now']} ({c['delta']}) {_ST.get(c['state'], '')}" if c.get("state") else f"· {c['name']} — 자료 못 받음")
     ms = p.get("months") or {}
     k = f"{p.get('year')}-01"
     k = k if k in ms else max(ms, default=None)

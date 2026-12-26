@@ -7,7 +7,7 @@ import review
 P = {"ok": True, "day": "2027-01-29", "year": 2027, "top": 2,
      "months": {"2026-12": {"rows": [{"rank": 1, "name": "X", "ret": .5}], "kospi": 0, "final": True},
                 "2027-01": {"final": False, "kospi": .03, "rows": [{"rank": i + 1, "name": n, "ret": r} for i, (n, r) in enumerate([("보안", .2), ("로봇", .1), ("원전", -.02), ("조선", -.05)])]}},
-     "conditions": [{"name": "미국 회사채 가산금리", "state": None, "m": None}, {"name": "미국 10년−2년 금리차", "state": "bad", "m": {"now": .1, "base_day": "2026-12-24", "bp": -9.0}}],
+     "conditions": [{"name": "미국 회사채 vs 국채", "state": None}, {"name": "미국 10년−2년 금리차", "state": "bad", "now": "0.10%p", "delta": "12-24보다 -9bp"}],
      "follow": None, "picks": {"base": "2026-12-24", "mid": .021, "kospi": .03}}
 
 
