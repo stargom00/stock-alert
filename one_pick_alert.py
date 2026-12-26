@@ -83,7 +83,9 @@ def flow_text(lv, slot):
     else:
         out.append(f"{'종가' if slot == 'close' else '지금'} <b>{_p(lv['c'])}</b> ({lv['px']:,.0f}원) · 시가 {_p(lv['o'])} · 고가 {_p(lv['h'])} · 저가 {_p(lv['l'])}")
     if lv.get("wrong_hit"):
-        out.append(f"⚠️ 적어 둔 틀린 자리 {lv['wrong_px']:,.0f}원에 닿았어")
+        out.append(f"⚠️ 적어 둔 틀린 자리 {lv['wrong_px']:,.0f}원 아래로 끝났어")
+    elif lv.get("wrong_touch"):                                  # v3.42 틀림은 종가로만(스캐너 v5.525, 사용자 2026-12-26 "종가로 판단해야되지않아?")
+        out.append(f"틀린 자리 {lv['wrong_px']:,.0f}원에 장중에 닿았어. " + ("종가는 지켰어" if slot == "close" else "틀렸는지는 종가로 봐"))
     if _why(lv):
         out.append(f"내 근거: {_why(lv)}")
     if slot == "close":

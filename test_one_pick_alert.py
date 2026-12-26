@@ -61,7 +61,8 @@ def test_retry_then_tell_and_holiday():
     sent.clear()
     assert oa.check(sent.append, G(J(trading=False, window=W, live=None)), {}, at(15, 41, 25)) == "close" and not sent
     assert "체결이 없어" in oa.flow_text({**LIVE, "ok": True, "halt": True}, "mid")
-    assert "틀린 자리 165,000원" in oa.flow_text({**LIVE, "wrong_hit": True}, "close")
+    assert "165,000원 아래로 끝났어" in oa.flow_text({**LIVE, "wrong_hit": True, "wrong_touch": True}, "close")
+    assert "종가는 지켰어" in oa.flow_text({**LIVE, "wrong_touch": True}, "close") and "종가로 봐" in oa.flow_text({**LIVE, "wrong_touch": True}, "mid")
 
 
 def test_command_and_wired():
