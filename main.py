@@ -693,7 +693,7 @@ HELP_MESSAGE = (
     "• 📈 120·240일선 상향 돌파(장중 시도 · 종가 확정) — <code>이평</code> 현황 · <code>이평추가 티커</code> · <code>이평삭제 티커</code> (v2.58)\n"
     "• 📊 일봉 RSI 30 아래·70 위 진입(장중 잠정 · 20:20 종가 점검) — <code>RSI</code> 현황 · <code>RSI추가 티커</code> · <code>RSI삭제 티커</code> (v3.04)\n"
     "• 📈 국내 전체 120·240일선 돌파 — 14:46 장중(잠정) · 20:20 마감 (v2.59) · 지금 받기 <code>이평전체</code> / <code>이평장중</code> (v2.64)\n"
-    "• 📚 매일 훈련 알림(오늘 할 일 + 훈련 홈) — <code>훈련</code> · <code>훈련시간 09:30</code> · <code>훈련시간 10:00 한국</code> · <code>훈련끄기</code> (v2.60)\n"
+    "• 📚 오늘 할 일(홈과 같은 목록) 매일 08:00 — <code>할일</code> · <code>훈련시간 08:30</code> · <code>훈련시간 10:00 뉴질랜드</code> · <code>훈련끄기</code> (v3.44)\n"
     "• 📐 시작된 섹터의 눌림 — 장중 0.382·0.5·0.618에 닿으면 바로(잠정) · 저녁 정리에 종가 확정 — <code>섹터눌림</code> (v3.38)\n"
     "• 🌅 아침 준비 07:06 한 통(매크로·섹터 수급·관찰 종목·일정·시세) · 🌆 마감 전 14:51 · 📋 장 마감 정리 20:42~21:00 (v3.25)\n"
     "※ 알림 종목 변경은 Railway의 Variables에서\n"
@@ -743,9 +743,9 @@ MENU_MESSAGE = (
     "<b>🪙 코인</b>\n"
     "<code>BTC</code> 현재가 · <code>상황</code> 상황판\n"
     "<code>요약 자세히</code> 코인 요약 전체\n\n"
-    "<b>📚 훈련</b>\n"
-    "<code>훈련</code> 오늘 할 일\n"
-    "<code>훈련시간 09:30</code> · <code>훈련끄기</code>\n\n"
+    "<b>📚 오늘 할 일</b>\n"
+    "<code>훈련</code> 오늘 할 일(<code>할일</code>도 됨) — 매일 한국 08:00 자동\n"
+    "<code>훈련시간 08:30</code> · <code>훈련끄기</code>\n\n"
     "<code>알려줘</code> 자세한 설명 · <code>아이디</code> 방 id"
 )
 
@@ -3204,8 +3204,8 @@ import ma_cross  # v2.58 120·240일선 상향 돌파 — 장중 시도(잠정) 
 ma_cross.register(schedule, get_stock_data, evening_digest.PRECLOSE.wrap(evening_digest.EVENING.wrap(send_telegram, "macross"), "macross"), SCANNER_URL, _SCANNER_HEADERS)  # v2.59 KR 전체 · v3.25 14:46(마감 전 묶음)·20:20(장 마감 정리)
 import rsi_alert
 rsi_alert.register(schedule, get_stock_data, evening_digest.EVENING.wrap(send_telegram, "rsi"))  # v3.04 일봉 RSI 30/70 진입(장중 잠정 · 20:20 종가)
-import training  # v2.60 매일 훈련 알림 — 요일별 오늘 할 일 + 매매 훈련 홈 링크(기본 오클랜드 09:30)
-training.register(schedule, send_telegram)
+import training  # v2.60 → v3.44 오늘 할 일(스캐너 v5.527 홈과 같은 목록, 기본 한국 08:00)
+training.register(schedule, send_telegram, SCANNER_URL, _SCANNER_HEADERS)
 
 check_alerts()
 
