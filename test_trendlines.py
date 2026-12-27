@@ -248,3 +248,20 @@ def test_register_alerts_off_schedules_nothing():
     assert s.n == 0
     t.register(s, lambda tk: None, lambda m: None)
     assert s.n == 3
+
+
+def test_plan_prices_v348():
+    """스캐너 v5.530 매매 계획 가격(plan 필드) — 이유를 붙여 알리고, 종가 판정은 3% 여유 없이, 돌파 거래량은 묻지 않는다."""
+    p = {"id": "plan_1_s_100", "ticker": "053300.KQ", "name": "한국정보인증", "label": "계획 손절", "kind": "flat", "scale": "linear",
+         "p1": ["2020-01-01", 1000.0], "p2": ["2030-01-01", 1000.0], "note": "8,700 깨면 틀림", "status": "추적", "plan": 1}
+    m = t.format_near(p, 1010, "2026-12-28", "kr")
+    assert m.startswith("📋 <b>계획 손절</b>") and "8,700 깨면 틀림" in m and "두 점" not in m
+    now, st, sent, asked = t.KSt.localize(datetime(2026, 12, 28, 20, 20)) if hasattr(t.KST, "localize") else datetime(2026, 12, 28, 20, 20, tzinfo=t.KST), {}, [], []
+    run = lambda px, ln: t.close_check("kr", lambda _: {"price": px}, sent.append, now, [ln], st, False, lambda ids: asked.append(ids) or {})      # noqa: E731
+    run(1005, p); run(995, p)
+    assert "종가 이탈" in sent[-1]
+    run(1005, p)
+    assert "종가 돌파" in sent[-1] and asked == []
+    line = {k: v for k, v in p.items() if k != "plan"} | {"id": "l"}
+    run(1005, line); run(995, line)
+    assert "종가 이탈" not in sent[-1]                       # 내가 그은 선은 그대로 ±3%

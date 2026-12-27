@@ -55,12 +55,12 @@ def dist_pct(price, value):
     return (price / value - 1) * 100
 
 
-def side_of(price, value):
+def side_of(price, value, pct=BREAK_PCT):
     """'above'(선 +3% 위) / 'below'(선 −3% 아래) / 'on'(선 ±3% 안)."""
     d = dist_pct(price, value)
-    if d > BREAK_PCT:
+    if d > pct:
         return "above"
-    if d < -BREAK_PCT:
+    if d < -pct:
         return "below"
     return "on"
 
@@ -110,8 +110,16 @@ def fmt_line_row(line, price, on, market):
             f"{_fmt(v, market)} · 가격 {_fmt(price, market)} ({d:+.1f}%)")
 
 
+def is_plan(line):
+    """v3.48 스캐너 v5.530 매매 계획(/chart)의 가격 — 장부의 선이 아니라 살 자리·손절·팔 자리다."""
+    return bool(line.get("plan"))
+
+
 def format_near(line, price, on, market):
     v = line_value(line, on)
+    if is_plan(line):
+        return "\n".join([f"📋 <b>{line.get('label')}</b>에 가까워요 (장중)", fmt_line_row(line, price, on, market)]
+                         + ([f"적어 둔 이유: {line['note']}"] if line.get("note") else []) + ["· 손절은 장중이 아니라 종가로 봐요"])
     lines = [f"📐 <b>빗각 접근</b> (선 ±{NEAR_PCT:g}% 안 · 장중)",
              fmt_line_row(line, price, on, market),
              f"두 점: {line['p1'][0]} {line['p1'][1]} → {line['p2'][0]} {line['p2'][1]} · 주 {weekly_pct(line):+.2f}%"]
@@ -147,7 +155,7 @@ def format_close_digest(rows, market, on, vols=None):
     for line, close, ev in rows:
         tag = f" ⚠️ <b>종가 {ev}</b>" if ev else ""
         out.append(fmt_line_row(line, close, on, market) + tag)
-        if ev == "돌파" and vols is not None:
+        if ev == "돌파" and vols is not None and not is_plan(line):
             out.append(format_vol_note(vols.get(line["id"]), on))
         if ev and line.get("note"):
             out.append(f"   ↳ {line['note']}")          # v2.57 상태가 바뀐 선은 설명을 같이
@@ -306,12 +314,12 @@ def close_check(market, get_price, send, now_kst=None, lines=None, state=None, p
             missing.append(line["id"])
             continue
         rec = st.setdefault(line["id"], {})
-        new_side = side_of(close, line_value(line, on))
+        new_side = side_of(close, line_value(line, on), 0 if is_plan(line) else BREAK_PCT)      # 계획 가격은 여유 없이 종가 그대로
         rows.append((line, close, close_event(rec.get("side"), new_side)))
         if rows[-1][2]:
             _review_log(line, f"종가 {rows[-1][2]}", on, persist)
         rec["side"], rec["side_date"] = new_side, str(on)
-    brk = [ln["id"] for ln, _, ev in rows if ev == "돌파"]
+    brk = [ln["id"] for ln, _, ev in rows if ev == "돌파" and not is_plan(ln)]
     vols = (vol_fetch or fetch_breakout_vol)(brk) if brk else None
     msg = format_close_digest(rows, market, on, vols)
     if missing:
