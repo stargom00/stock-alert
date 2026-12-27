@@ -2,7 +2,8 @@
 
 사용자 2026-11-13 "니가 나에게 알림을 보내고 내가 흩어져잇는걸 꺼내서 사용할수있는 시스템으로 바꿔줘" · 2026-12-27 "매일 스케쥴로 내가 뭘해야하는지
 테스크를 만들어봐. 만들어놓은게 많아서 헷갈리고있어". 목록은 스캐너 v5.527 routine.py 한 곳(GET /api/routine) — 여기는 보내기만 한다.
-시각은 한국 08:00이 기본(최근 7일 접속이 07~17시였다. 옛 기본 오클랜드 09:30은 한국 05:30이라 v3.44에서 한 번 옮긴다).
+v3.45: 글이 길어 정리가 안 된다고 해서(2026-12-27) 하루 세 개(core)만 짧은 이름으로, 그 일을 하는 때인 한국 15:40에 보낸다.
+시각은 한국 15:40이 기본(최근 7일 접속이 07~17시였다. 옛 기본 오클랜드 09:30·한국 08:00은 한 번 옮긴다).
 텔레그램: `훈련`·`할일` 다시 받기 · `훈련시간 08:00 한국` 시각 변경 · `훈련끄기`/`훈련켜기`.
 상태: DATA_DIR/training.json {hm, tz, on, last, v}.
 """
@@ -15,8 +16,8 @@ import pytz
 import requests
 
 TZ_ALIAS = {"한국": "Asia/Seoul", "서울": "Asia/Seoul", "뉴질랜드": "Pacific/Auckland", "오클랜드": "Pacific/Auckland"}
-DEFAULT = {"hm": "08:00", "tz": "Asia/Seoul", "on": True, "last": "", "v": 2}
-OLD_DEFAULT = ("09:30", "Pacific/Auckland")
+DEFAULT = {"hm": "15:40", "tz": "Asia/Seoul", "on": True, "last": "", "v": 3}
+OLD_DEFAULTS = {1: ("09:30", "Pacific/Auckland"), 2: ("08:00", "Asia/Seoul")}
 WINDOW_MIN = 60          # 봇이 잠깐 꺼져 있어도 이 시간 안이면 보낸다
 WD = "월화수목금토일"
 _cfg = {"url": None, "headers": None}
@@ -35,9 +36,10 @@ def load(path=None):
     try:
         with open(path or _path(), encoding="utf-8") as f:
             c = json.load(f)
-        if c.get("v") != 2 and (c.get("hm", OLD_DEFAULT[0]), c.get("tz", OLD_DEFAULT[1])) == OLD_DEFAULT:      # 직접 바꾼 시각은 그대로 둔다
+        old = OLD_DEFAULTS.get(c.get("v", 1))
+        if old and (c.get("hm", old[0]), c.get("tz", old[1])) == old:      # 직접 바꾼 시각은 그대로 둔다
             c = {**c, "hm": DEFAULT["hm"], "tz": DEFAULT["tz"]}
-        return {**DEFAULT, **c, "v": 2}
+        return {**DEFAULT, **c, "v": 3}
     except (OSError, ValueError):
         return dict(DEFAULT)
 
@@ -60,13 +62,13 @@ def message(local_dt, get=requests.get):
     except Exception as e:
         print(f"[훈련] 할 일 못 받음: {type(e).__name__}: {e}", flush=True)
         return f"{head}\n목록을 못 받았어. 홈에서 봐 줘: {url}/hub"
-    s, out = j["score"], [head]
-    out.append(f"{s['total'] - s['done']}개 · {s['min_left']}분" + (f" · 바쁘면 ⭐ {s['core']}개만" if s["core"] > 1 else "") if s["done"] < s["total"] else "다 했어 👏")
-    for b in j["blocks"]:
-        out.append(f"\n<b>{html.escape(b['title'])}</b> {html.escape(b['when'])}")
-        for t in b["tasks"]:
-            out.append(f"{'✅' if t['done'] else '⭐' if t['core'] else '▫️'} <a href=\"{url}{html.escape(t['href'])}\">{html.escape(t['title'])}</a> {t['min']}분")
-    return "\n".join(out) + f"\n\n<a href=\"{url}/hub\">홈에서 체크하기</a> (적으면 저절로 체크돼)"
+    core = [t for b in j["blocks"] for t in b["tasks"] if t["core"]]
+    left = [t for t in core if not t["done"]]
+    if not left:
+        return f"{head}\n다 했어 👏 오늘은 쉬어도 돼"
+    out = [f"{head}\n{len(left)}개, {sum(t['min'] for t in left)}분이면 끝\n"]
+    out += [f"{'✅' if t['done'] else f'{i}️⃣'} <a href=\"{url}{html.escape(t['href'])}\">{html.escape(t.get('short') or t['title'])}</a>" for i, t in enumerate(core, 1)]
+    return "\n".join(out)
 
 
 def due(now_utc, cfg):
