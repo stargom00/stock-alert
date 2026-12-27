@@ -3100,26 +3100,8 @@ def register_macro_schedule(sched):
     return sched.every().day.at(MORNING_AT, "Asia/Seoul").do(_bundled(macro_report, evening_digest.MORNING, "macro"))   # v3.25 MACRO_TIME(08:45) → 07:00 아침 준비 묶음
 
 
-# 시작 알림
-# 대기종목(피벗 감시) 개수 조회 (실패해도 무시)
-_pending_cnt = 0
-try:
-    _r = requests.get(f"{SCANNER_URL}/api/watch/pending", timeout=10, headers=_SCANNER_HEADERS)
-    _pending_cnt = _r.json().get("count", 0)
-except Exception:
-    pass
-send_telegram(
-    "✅ <b>얼마냐봇 시작!</b>\n\n"
-    "📌 모니터링 중인 종목:\n" +
-    "\n".join([f"• {a['ticker']} {'이상' if a['condition']=='above' else '이하'} {a['target']}" for a in alerts]) +
-    f"\n⚡ 급등락 기준: ±{SURGE_THRESHOLD}%\n"
-    f"🚀 피벗 돌파 감시: 일지 대기종목 {_pending_cnt}개 (1분마다)\n"
-    # v2.28(사용자 지시 [2]): 이 시각 근처에 "시작!" 메시지가 두 번 오면
-    # 컨테이너 중복 실행 — 인스턴스ID가 다르면 확정, 같으면(우연 X) 다른
-    # 원인(예: 발송 로직 자체의 중복 호출)부터 의심.
-    f"🔖 인스턴스: <code>{INSTANCE_ID}</code>\n\n"
-    "💬 사용방법이 궁금하면 <code>알려줘</code> 라고 보내주세요!"
-)
+# v3.46 시작 알림("얼마냐봇 시작!") 없앰 — 사용자 2026-12-27 "어디서끌수있어? 네가할수있으면 꺼줘". 켜질 때마다(배포·재시작) 와서 할 일이 없는 메시지였다.
+# 컨테이너 중복 실행은 로그의 "[시작] 인스턴스 …" 줄로 본다.
 
 # 스케줄
 import evening_digest   # v3.23 저녁 묶음 · v3.25 아침(07:06) · 마감 전(14:51) · 저녁(20:42~21:00) 세 묶음
