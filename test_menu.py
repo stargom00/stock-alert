@@ -31,6 +31,8 @@ def test_menu_commands_are_routed():
     handled |= set(held_cmd.LIST) | set(held_cmd.DEL)
     import sector_pullback_alert                 # v3.38 낱말은 ALIASES에(main.py가 그 상수로 가르는지는 test_sector_pullback_alert가 본다)
     handled |= set(sector_pullback_alert.ALIASES)
+    import pull_note_cmd                         # v3.43
+    handled |= set(pull_note_cmd.ALIASES)
     import january_alert                         # v3.41
     assert "if text in january_alert.ALIASES:" in open(os.path.join(os.path.dirname(__file__), "main.py"), encoding="utf-8").read()
     handled |= set(january_alert.ALIASES)

@@ -22,6 +22,7 @@ KST = ZoneInfo("Asia/Seoul")
 SHOW = 10
 LEVELS = (0.382, 0.5, 0.618)
 ALIASES = ("섹터눌림", "섹터 눌림", "지금눌림", "지금 눌림")
+TAIL = "\n✍️ 내 판단: <code>판단 종목이름 살만함 이유</code> (또는 아님)"      # v3.43 pull_note_cmd
 _cfg = {"url": None, "headers": None}
 
 
@@ -107,7 +108,8 @@ def check(send, get=requests.get, state=None, now=None):
         head = f"📐 <b>시작된 섹터 눌림</b> · 종가 확정 {len(new)}건"
         print(f"[섹터눌림] {today} 종가 — {len(new)}건 · 따라가는 종목 {len(trk.get('rows') or [])}", flush=True)
     if new:
-        send(text(new, trk.get("rows") or [], head))
+        tail = TAIL if any(isinstance(e["ev"], (int, float)) for e in new) else ""
+        send(text(new, trk.get("rows") or [], head) + tail)
     if state is None:
         _save(st)
     return int(bool(new))

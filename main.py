@@ -719,6 +719,7 @@ MENU_MESSAGE = (
     "<code>AAPL 등락</code> · <code>AAPL 52주</code>\n"
     "<code>거래대금</code> 시장 거래대금\n"
     "<code>섹터눌림</code> 시작된 섹터에서 지금 눌린 종목\n"
+    "<code>판단 유니온 살만함 이유</code> 눌린 종목에 내 판단 적기(살만함 자리에 아님도 됨) · <code>판단</code> 적은 것과 결과 (v3.43)\n"
     "<code>덜빠진</code> 지수 하락 때 덜 빠진 종목\n"
     "<code>테마</code> 테마 바구니 점화 현황\n"
     "<code>거래대금</code> 거래대금 상위 10 · 순위 변화\n"
@@ -832,6 +833,9 @@ def handle_message(text, chat_id):
     if text in ("이평전체", "이평 전체", "이평장중", "이평마감", "이평 마감"):   # v2.87 이평마감 = 이평전체   # v2.64 국내 전체 120·240 돌파 지금 다시 받기
         import ma_cross
         send_telegram(ma_cross.on_demand(SCANNER_URL, _SCANNER_HEADERS, "intraday" if text == "이평장중" else "close"), chat_id)
+        return
+    if pull_note_cmd.is_command(text):       # v3.43 눌림 판단(스캐너 v5.526 /pulls)
+        send_telegram(pull_note_cmd.handle(text, SCANNER_URL, _SCANNER_HEADERS), chat_id)
         return
     if text in january_alert.ALIASES:        # v3.41 1월 추적(스캐너 v5.519)
         send_telegram(january_alert.text(SCANNER_URL, _SCANNER_HEADERS), chat_id)
@@ -3161,6 +3165,7 @@ theme_ignite.register(schedule, send_telegram, SCANNER_URL, _SCANNER_HEADERS, al
 import turnover_alert
 turnover_alert.register(schedule, evening_digest.wrap(send_telegram, "turnover", evening_digest.short_turnover), SCANNER_URL, _SCANNER_HEADERS)   # v2.97 거래대금 상위 10(스캐너 v5.403)
 import january_alert
+import pull_note_cmd   # v3.43 눌림 판단 적기(스캐너 v5.526)
 import leaders_alert
 leaders_alert.register(schedule, evening_digest.wrap(send_telegram, "leaders", evening_digest.short_leaders), SCANNER_URL, _SCANNER_HEADERS)   # v2.98 주도 섹터 · 매일 루틴(스캐너 v5.406)
 import sector_flow_alert
