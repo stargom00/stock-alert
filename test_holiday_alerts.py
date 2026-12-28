@@ -149,6 +149,23 @@ def test_opening_surge_not_sent_when_pullback_reports_no_today_bar():
     assert sent == []
 
 
+def test_opening_surge_shows_sectors_v349():
+    import html
+    sent, row = [], lambda n, th, ind=None: {"name": n, "ticker": "1", "change_pct": 5.0, "surge_ratio": 9.0, "value_eok": 100, "tag": {"themes": th, "industry": ind}}
+    old = {k: v for k, v in row("옛판", []).items() if k != "tag"}
+
+    class _Requests:
+        def get(self, url, timeout=None, headers=None):
+            return _Resp({"hits": [row("가", ["보안", "AI<봇"], "IT서비스"), row("나", ["보안"]), row("다", [], "화장품"), row("라", []), old]})
+    ns = _load({"check_opening_surge"}, {"datetime": _fixed_datetime(datetime(2026, 12, 28, 9, 10, tzinfo=KST)), "KST": KST, "requests": _Requests(), "html": html,
+                                         "SCANNER_URL": "x", "_SCANNER_HEADERS": {}, "_opening_surge_fired_date": None, "_save_sent_log": lambda: None,
+                                         "_fmt_time_dual": lambda *a, **k: "", "send_telegram": lambda msg, chat_id=None: sent.append(msg)})
+    ns["check_opening_surge"]()
+    m = sent[0]
+    assert "같이 움직이는 섹터: <b>보안</b> 2종목\n" in m and "🏷 보안 · AI&lt;봇 (IT서비스)" in m and "🏷 화장품" in m and "🏷 분류 없음" in m
+    assert "옛판" in m and m.count("   🏷") == 4
+
+
 if __name__ == "__main__":
     import sys
     sys.exit(pytest.main([__file__, "-v"]))

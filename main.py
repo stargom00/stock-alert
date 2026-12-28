@@ -2358,10 +2358,16 @@ def check_opening_surge():
         "평소(50일 평균) 대비 거래량이 시간보정 기준 3배 이상인 종목이에요.",
         "",
     ]
+    from collections import Counter
+    from scalp_alert import tag_text      # v3.49 섹터 이름표(스캐너 v5.531) — 조건검색 알림과 같은 표기
+    same = [(n, c) for n, c in Counter(t for h in hits[:10] for t in (h.get("tag") or {}).get("themes") or []).most_common(3) if c >= 2]
+    if same:
+        lines += ["🏷 같이 움직이는 섹터: " + ", ".join(f"<b>{html.escape(n)}</b> {c}종목" for n, c in same), ""]
     for h in hits[:10]:
         lines.append(
             f"· <b>{h['name']}</b> ({h['ticker']}) {h['change_pct']:+.1f}% "
             f"· 평소대비 <b>{h['surge_ratio']}배</b> · 거래대금 {h['value_eok']:,.0f}억"
+            + (f"\n   🏷 {tag_text(h)}" if h.get("tag") else "")
         )
     lines += [
         "",
