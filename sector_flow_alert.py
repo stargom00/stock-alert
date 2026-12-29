@@ -159,7 +159,7 @@ def board_text(p, url=None):
     out += ["", f"<b>빠지는 쪽</b> 하위 {BOTTOM}"]
     out += [_line(len(bs) - BOTTOM + i + 1, b, "sell") for i, b in enumerate(bs[-BOTTOM:])]
     miss = [b["name"] for b in s.get("baskets") or [] if not b.get("n_ok")]
-    tail = "<i>🔥 = 외국인·기관 순매수가 그 종목 평소(앞 거래일 평균)보다 크게 들어온 날, 첫날 = 최근 10거래일 안 처음 · ▲ 그 섹터에서 외국인+기관이 5일간 가장 많이 산 종목 · ▼ 가장 많이 판 종목 · 🤝 둘 다 순매수 · 표시 전용 · 측정 전 · 합계는 시총 큰 종목이 좌우해"
+    tail = "<i>🔥 = 외국인·기관 순매수가 그 종목 평소(앞 거래일 평균)보다 크게 들어온 날, 첫날 = 최근 10거래일 안 처음 · ▲ 그 섹터에서 외국인+기관이 5일간 가장 많이 산 종목 · ▼ 가장 많이 판 종목 · 🤝 둘 다 순매수 · 여러 섹터에 걸친 종목은 본업 섹터에 한 번만 셈 · 표시 전용 · 측정 전 · 합계는 시총 큰 종목이 좌우해"
     tail += f" · ⚠ 못 받은 섹터: {', '.join(miss)}" if miss else ""
     out += ["", tail + "</i>" + (f"\n{url}/leaders" if url else "")]
     return "\n".join(out)
