@@ -68,6 +68,15 @@ def _course(j):
     return out + ([f"⚠️ 밀린 수업 {len(c['late'])}개"] if c.get("late") else [])
 
 
+def _coach(j):
+    """v3.51 스캐너 v5.541 코치 한 줄 — 아침 묶음과 `할일`에만(하루 한 번)."""
+    c = j.get("coach") or {}
+    out = [f"{icon} {name}: <b>{html.escape(x['name'])}</b> ({html.escape(x['say'])})" for icon, name, x in (("🔁", "오늘 챙길 것", c.get("focus")), ("👏", "잘하는 것", c.get("praise"))) if x]
+    if c.get("focus"):
+        out.insert(1, f"   {html.escape(c['focus']['tip'])}")
+    return [""] + out if out else []
+
+
 def message(slot, j):
     """그 시각에 보낼 글, 보낼 것이 없으면 None. slot = pre|study|post|late|all. 순수 함수."""
     s = j["score"]
@@ -76,7 +85,7 @@ def message(slot, j):
         out = [head("📚", "오늘 할 일")]
         for b in j["blocks"]:
             out += [f"\n<b>{html.escape(b['title'])}</b> {b['when']}"] + [_row(t) for t in b["tasks"]]
-        return "\n".join(out + [""] + _course(j)).rstrip()
+        return "\n".join(out + [""] + _course(j) + _coach(j)).rstrip()
     if slot == "late":
         left = [t for b in j["blocks"] for t in b["tasks"] if not t["done"]]
         return "\n".join([head("🔔", f"아직 남은 것 {len(left)}개")] + [_row(t) for t in left]) if left else None
@@ -84,7 +93,7 @@ def message(slot, j):
     if not b or all(t["done"] for t in b["tasks"]):
         return None
     out = [head({"pre": "🌅", "study": "📚", "post": "🌇"}[slot], html.escape(b["title"]))] + [_row(t) for t in b["tasks"]]
-    return "\n".join(out + (_course(j) if slot == "study" else []))
+    return "\n".join(out + (_course(j) if slot == "study" else _coach(j) if slot == "pre" else []))
 
 
 def due(now_utc, cfg):

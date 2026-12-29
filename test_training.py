@@ -63,3 +63,12 @@ def test_commands(tmp_path):
 def test_wired_in_main():
     src = open("main.py", encoding="utf-8").read()
     assert src.count("training.register(schedule, send_telegram, SCANNER_URL, _SCANNER_HEADERS)") == 1 and src.count("_tr = training.handle(text)") == 1
+
+
+def test_coach_line_only_in_the_morning():
+    c = {"focus": {"name": "파는 자리 <적기", "say": "최근 5번 중 4번 빠짐", "tip": "사는 날 적어요."}, "praise": {"name": "손절 자리 적기", "say": "3번 이어서 지킴", "tip": "x"}}
+    j = {**J, "coach": c}
+    m = t.message("pre", j)
+    assert "오늘 챙길 것: <b>파는 자리 &lt;적기</b> (최근 5번 중 4번 빠짐)" in m and "사는 날 적어요." in m and "잘하는 것" in m
+    assert "오늘 챙길 것" in t.message("all", j) and "챙길" not in t.message("study", j) and "챙길" not in t.message("late", j)
+    assert t.message("pre", {**J, "coach": None}) == t.message("pre", J)
