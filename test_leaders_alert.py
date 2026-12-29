@@ -42,7 +42,7 @@ def test_text_real():
     assert "매일 루틴</b> · 11-27" in t and "쉬기" in t and "새 매수 없이 관심 목록만" in t
     assert t.count("   대장 ") == 5 and "<b>로봇</b> 100점 · 🆕" in t and "<b>원전</b>" not in t
     assert "새로 상위 5: 로봇, 화장품, 보안, 치매·아리바이오, 비만치료제" in t
-    assert "거래대금 순위 없음" in t and "RS 없음" in t and "https://x/leaders" in t and "chart/?symbol=KRX:" in t
+    assert "거래대금 순위 없음" in t and "RS 없음" in t and "https://x/sectors" in t and "chart/?symbol=KRX:" in t
     s = copy.deepcopy(SNAP)
     for b in s["baskets"]:
         b["lead_days"] = 3
@@ -76,3 +76,16 @@ def test_comeback_is_not_new():
     s["baskets"][0].update(lead_days=1, lead_prev={"days": 6, "rest": 3, "last": "2026-12-18"})
     t = la.board_text({"ok": True, "snapshot": s})
     assert "<b>로봇</b> 100점 · 다시 1일째(앞서 6일 주도, 3일 쉼)" in t and "새로 상위 5: 화장품" in t
+
+
+def test_today_and_steady_are_named_apart():
+    """v3.53 오늘 터진 섹터(스캐너 /api/sectors)와 계속 강한 섹터를 나눠 부른다. 날짜가 다르거나 못 받으면 오늘 줄만 빠진다."""
+    import evening_digest as ed
+    R = lambda p: type("R", (), {"json": staticmethod(lambda: p)})      # noqa: E731
+    get = lambda day: (lambda u, **k: R({"ok": True, "day": day, "today": ["ESS", "우주항공"], "both": ["우주항공"]}) if "sectors" in u else R(_p()))      # noqa: E731
+    la._cfg.update(url="https://x", headers={})
+    t = la.board_text(la.fetch(get("2026-11-27")))
+    assert "<b>② 오늘 터진 섹터</b> ESS, 우주항공\n둘 다 강한 곳: 우주항공" in t and t.index("오늘 터진") < t.index("<b>계속 강한 섹터</b>")
+    s = ed.short_leaders(t)
+    assert "오늘 터진 섹터</b> ESS, 우주항공" in s and s.count("대장") == 3
+    assert "오늘 터진" not in la.board_text(la.fetch(get("2026-11-26")))

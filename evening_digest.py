@@ -74,7 +74,11 @@ def short_leaders(text, show=3):
     for l in ls:
         m = re.match(r"^(\d+)\. ", l)
         if l.startswith("<b>① 시장</b>"):
-            out.append("🧭 <b>주도 섹터</b> · " + l.replace("<b>① 시장</b>", "시장").strip())
+            out.append("🧭 <b>섹터</b> · " + l.replace("<b>① 시장</b>", "시장").strip())
+        elif l.startswith("<b>② 오늘 터진 섹터</b>"):
+            out.append(l.replace("② ", ""))
+        elif l.startswith("<b>계속 강한 섹터</b>"):
+            out.append(l)
         elif m:
             keep = int(m.group(1)) <= show
             if keep:

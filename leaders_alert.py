@@ -67,7 +67,9 @@ def board_text(p, url=None):
     for m in s.get("market") or []:
         if m:
             out.append(f"  {m['name']} {m['close']:,.0f} · {'50일선 위' if m['above50'] else '50일선 아래'} · 5일 {_pct(m['ret5'])}")
-    out += ["", f"<b>② 주도 섹터</b> (점수 상위 {SHOW})"]
+    if p.get("today"):      # v3.53 스캐너 v5.543 섹터 한 표 — 하루와 흐름은 다른 순서라 이름을 나눠 부른다
+        out += ["", "<b>② 오늘 터진 섹터</b> " + ", ".join(p["today"])] + ([f"둘 다 강한 곳: {', '.join(p['both'])}"] if p.get("both") else [])
+    out += ["", f"<b>계속 강한 섹터</b> (5일·20일 흐름 상위 {SHOW})"]
     lead = [b for b in s.get("baskets") or [] if b.get("rank") and b["rank"] <= SHOW]
     for b in lead:
         days = b.get("lead_days") or 1
@@ -91,7 +93,7 @@ def board_text(p, url=None):
     if not s.get("rs_known"):
         warn.append("RS 없음(대장 = 20일 수익률 순)")
     tail = f"<i>관심 신호 · 측정 전{' · ⚠ ' + ' · '.join(warn) if warn else ''}</i>"
-    out += ["", tail + (f"\n{url}/leaders" if url else "")]
+    out += ["", tail + (f"\n{url}/sectors" if url else "")]
     return "\n".join(out)
 
 
@@ -99,6 +101,12 @@ def fetch(get=requests.get):
     p = get(f"{_cfg['url']}/api/leaders", timeout=60, headers=_cfg["headers"]).json()
     if not p.get("ok"):
         raise RuntimeError(p.get("error") or "응답 오류")
+    try:
+        t = get(f"{_cfg['url']}/api/sectors", timeout=90, headers=_cfg["headers"]).json()
+        if t.get("ok") and t.get("day") == (p.get("snapshot") or {}).get("day"):      # 날짜가 다르면 섞지 않는다
+            p = {**p, "today": t["today"], "both": t["both"]}
+    except Exception as e:
+        print(f"[주도] 오늘 터진 섹터를 못 받음: {type(e).__name__}: {e}", flush=True)
     return p
 
 

@@ -34,8 +34,8 @@ def test_shorteners_on_real_texts():
     assert ls[2].startswith("🆕 새로 10위 안: 종목3") and ls[3].startswith("↘ 빠짐: 빠진것") and len(ls) == 4 and "<i>" not in t
     t = d.short_leaders(leaders_alert.board_text(LEAD, "http://x"))
     ls = t.split("\n")
-    assert ls[0] == "🧭 <b>주도 섹터</b> · 시장 가도 됨" and [l[:2] for l in ls[1::2]] == ["1.", "2.", "3."] and all(l.startswith("   대장") for l in ls[2::2])
-    assert "섹터4" not in t and "오늘 할 일" not in t and len(ls) == 7
+    assert ls[0] == "🧭 <b>섹터</b> · 시장 가도 됨" and [l[:2] for l in ls[-6::2]] == ["1.", "2.", "3."] and all(l.startswith("   대장") for l in ls[-5::2])
+    assert "섹터4" not in t and "오늘 할 일" not in t and len(ls) == 8
     assert d.strip_tail("a\n\n<i>꼬리</i>\nb <i>안쪽</i>") == "a\nb <i>안쪽</i>"
 
 
@@ -57,7 +57,7 @@ def test_buffers_in_evening_and_flushes_once():
     assert d.flush(sent.append, st, at(21, 0)) == 1 and d.flush(sent.append, st, at(21, 1)) == 0
     m = sent[1]
     assert m.startswith("📋 <b>장 마감 정리</b> · 12-16")
-    order = [m.index(x) for x in ("돈 들어온 종목", "120일선 돌파 장대양봉", "거래대금 상위 10", "주도 섹터")]
+    order = [m.index(x) for x in ("돈 들어온 종목", "120일선 돌파 장대양봉", "거래대금 상위 10", "🧭 <b>섹터</b>")]
     assert order == sorted(order) and "한국정보인증" in m and "🌡 예열 테마: 양자암호/양자컴퓨팅(4)" in m and "<i>" not in m
     now[0] = at(21, 20)
     w("theme")("늦게 온 테마 정리")
