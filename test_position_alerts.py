@@ -66,3 +66,12 @@ def test_old_journal_not_read_for_holdings():
     src = open(os.path.join(HERE, "main.py"), encoding="utf-8").read()
     tree = {n.name: ast.get_source_segment(src, n) for n in ast.parse(src).body if isinstance(n, ast.FunctionDef)}
     assert "/api/diary/week" in tree["weekly_report"] and "/api/journal" not in tree["weekly_report"]
+
+
+def test_sell_price_once():
+    import position_alerts as pa
+    p = {"name": "가", "entry": 100, "stop": 90, "stop0": 90, "target": 115}
+    k = pa.due(p, 115, set(), "2026-12-30")
+    assert k == ("target:115", "target") and pa.due(p, 118, {k[0]}, "2026-12-31") is None and pa.due(p, 114, set(), "2026-12-30") is None
+    assert pa.due(p, 121, {k[0]}, "2026-12-31") == ("2R", "2R") and pa.due({**p, "target": None}, 118, set(), "x") is None
+    assert "파는 가격에 닿음" in pa.text("target", p, 116, lambda v: f"{v:,}원")

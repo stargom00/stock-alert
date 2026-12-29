@@ -15,6 +15,9 @@ def due(p, price, fired, today):
     if stop and price <= stop:
         k = f"stop:{stop:g}:{today}"
         return None if k in fired else (k, "stop")
+    t = p.get("target")                       # v3.52 일지(스캐너 v5.542)에 적은 파는 가격 — 한 가격에 한 번
+    if t and price >= t and f"target:{t:g}" not in fired:
+        return f"target:{t:g}", "target"
     if r is None or r < 2:
         return None
     if "2R" not in fired:
@@ -31,6 +34,9 @@ def text(kind, p, price, fmt):
     if kind == "stop":
         return (f"🛑 <b>손절 자리에 닿음</b>\n\n{head}\n일지에 적은 손절 {fmt(p['stop'])}\n\n"
                 "종가로 팔기로 했다면 장 마감 때 이 가격 아래인지 한 번 더 보기.\n팔았으면 일지에 적기 — 그러면 알림이 멈춰요.")
+    if kind == "target":
+        return (f"🎯 <b>파는 가격에 닿음</b>\n\n{head}\n일지에 적은 파는 가격 {fmt(p['target'])}\n\n"
+                "① 절반 팔기 ② 남은 물량 손절 올리기\n팔았으면 일지에 적기.")
     first = p.get("stop0") or p.get("stop")
     if kind == "2R":
         return (f"💰 <b>+2R 도달</b> — 처음 잡은 손절폭의 2배\n\n{head}\n처음 손절 {fmt(first)} · 지금 손절 {fmt(p['stop']) if p.get('stop') else '없음'}\n\n"
