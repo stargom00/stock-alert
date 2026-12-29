@@ -26,7 +26,7 @@ def test_menu_commands_are_routed():
     menu = _const("MENU_MESSAGE")
     cmds = re.findall(r"<code>(.*?)</code>", menu)
     assert len(cmds) >= 15
-    handled = _handled_words()
+    handled = {w.strip() for w in _handled_words()}      # startswith("소식 ")처럼 띄어쓰기로 끝나는 낱말도
     import held_cmd                              # v3.27 보유 명령의 낱말은 held_cmd 상수에 있다(main.py는 그 상수로 가른다)
     handled |= set(held_cmd.LIST) | set(held_cmd.DEL)
     import sector_pullback_alert                 # v3.38 낱말은 ALIASES에(main.py가 그 상수로 가르는지는 test_sector_pullback_alert가 본다)
