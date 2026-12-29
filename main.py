@@ -724,6 +724,7 @@ MENU_MESSAGE = (
     "<code>테마</code> 테마 바구니 점화 현황\n"
     "<code>거래대금</code> 거래대금 상위 10 · 순위 변화\n"
     "<code>주도</code> 주도 섹터 · 매일 루틴(시장→섹터→대장)\n"
+    "<code>소식 종목명</code> 텔레그램 투자 채널 29곳에서 그 종목 글 찾기(티커·테마 이름도 됨) (v3.50)\n"
     "<code>수급 종목명</code> 그 종목의 외국인·기관·개인 순매수 10일 + 5·20일 합 (코드도 됨)\n"
     "<code>수급</code> 섹터 수급(외국인+기관 순매수 5·20일) · 평일 아침 07:00 자동\n"
     "<code>스캘핑</code> 최근 10분 걸린 종목 · <code>스캘핑 끄기</code> · <code>스캘핑 켜기</code> — 평일 장중 걸리면 바로 알림\n"
@@ -919,6 +920,13 @@ def handle_message(text, chat_id):
         import quiet_burst_alert
         send_telegram(quiet_burst_alert.on_demand(), chat_id)
         return
+    if text.startswith(("소식 ", "뉴스 ")):   # v3.50 텔레그램 소식 검색(스캐너 v5.536)
+        import tele_news_cmd
+        q = tele_news_cmd.query(text)
+        if q:
+            tele_news_cmd.configure(SCANNER_URL, _SCANNER_HEADERS)
+            send_telegram(tele_news_cmd.on_demand(q), chat_id)
+            return
     if text.startswith(("수급 ", "종목수급 ")):   # v3.18 한 종목 수급(스캐너 v5.454) — 종목이 안 붙은 "수급"은 아래 섹터 수급
         import stock_flow_cmd
         q = stock_flow_cmd.query(text)
