@@ -102,7 +102,7 @@ def fetch(get=requests.get):
     if not p.get("ok"):
         raise RuntimeError(p.get("error") or "응답 오류")
     try:
-        t = get(f"{_cfg['url']}/api/sectors", timeout=90, headers=_cfg["headers"]).json()
+        t = get(f"{_cfg['url']}/api/sector-board", timeout=90, headers=_cfg["headers"]).json()
         if t.get("ok") and t.get("day") == (p.get("snapshot") or {}).get("day"):      # 날짜가 다르면 섞지 않는다
             p = {**p, "today": t["today"], "both": t["both"]}
     except Exception as e:

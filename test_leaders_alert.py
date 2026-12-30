@@ -79,10 +79,10 @@ def test_comeback_is_not_new():
 
 
 def test_today_and_steady_are_named_apart():
-    """v3.53 오늘 터진 섹터(스캐너 /api/sectors)와 계속 강한 섹터를 나눠 부른다. 날짜가 다르거나 못 받으면 오늘 줄만 빠진다."""
+    """v3.53 오늘 터진 섹터(스캐너 /api/sector-board)와 계속 강한 섹터를 나눠 부른다. 날짜가 다르거나 못 받으면 오늘 줄만 빠진다."""
     import evening_digest as ed
     R = lambda p: type("R", (), {"json": staticmethod(lambda: p)})      # noqa: E731
-    get = lambda day: (lambda u, **k: R({"ok": True, "day": day, "today": ["ESS", "우주항공"], "both": ["우주항공"]}) if "sectors" in u else R(_p()))      # noqa: E731
+    get = lambda day: (lambda u, **k: R({"ok": True, "day": day, "today": ["ESS", "우주항공"], "both": ["우주항공"]}) if "sector-board" in u else R(_p()))      # noqa: E731
     la._cfg.update(url="https://x", headers={})
     t = la.board_text(la.fetch(get("2026-11-27")))
     assert "<b>② 오늘 터진 섹터</b> ESS, 우주항공\n둘 다 강한 곳: 우주항공" in t and t.index("오늘 터진") < t.index("<b>계속 강한 섹터</b>")
